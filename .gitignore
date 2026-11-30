@@ -1,0 +1,15 @@
+# Python / Django
+backend/venv/
+__pycache__/
+*.pyc
+backend/media/
+backend/staticfiles/
+backend/.env
+
+# Node / Vue
+frontend/node_modules/
+frontend/dist/
+
+# 系统
+.DS_Store
+*.log

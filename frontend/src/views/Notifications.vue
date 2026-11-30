@@ -1,0 +1,73 @@
+<template>
+  <div class="page-card">
+    <div class="page-header">
+      <div class="page-title">消息通知</div>
+      <el-button size="small" @click="onMarkAll">全部标记已读</el-button>
+    </div>
+
+    <el-tabs v-model="filter" @tab-change="load">
+      <el-tab-pane label="全部" name="" />
+      <el-tab-pane label="未读" name="false" />
+    </el-tabs>
+
+    <el-empty v-if="rows.length === 0" description="暂无通知" />
+    <div v-for="n in rows" :key="n.id" class="notify-item" :class="{ unread: !n.is_read }" @click="onRead(n)">
+      <div class="notify-title">
+        <el-tag size="small" :type="typeTag(n.type)">{{ typeText(n.type) }}</el-tag>
+        <span class="notify-text">{{ n.title }}</span>
+        <el-badge v-if="!n.is_read" is-dot />
+      </div>
+      <div class="notify-content">{{ n.content }}</div>
+      <div class="notify-time">{{ n.created_at }}</div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, onMounted } from 'vue'
+import * as api from '../api'
+
+const rows = ref([])
+const filter = ref('')
+
+function typeText(t) {
+  return { APPROVAL: '审批', COMMENT: '评论', LIKE: '点赞', SYSTEM: '系统' }[t] || t
+}
+function typeTag(t) {
+  return { APPROVAL: 'warning', COMMENT: 'primary', LIKE: 'danger', SYSTEM: 'info' }[t] || 'info'
+}
+
+async function load() {
+  const params = { page_size: 100 }
+  if (filter.value) params.is_read = filter.value
+  const data = await api.getNotifications(params)
+  rows.value = data.results || data
+}
+
+async function onRead(n) {
+  if (!n.is_read) {
+    await api.markRead(n.id)
+    load()
+  }
+}
+
+async function onMarkAll() {
+  await api.markAllRead()
+  load()
+}
+
+onMounted(load)
+</script>
+
+<style scoped>
+.notify-item {
+  padding: 14px;
+  border-bottom: 1px solid #f0f0f0;
+  cursor: pointer;
+}
+.notify-item.unread { background: #fdf6ec; }
+.notify-title { display: flex; align-items: center; gap: 8px; }
+.notify-text { font-weight: 600; font-size: 14px; }
+.notify-content { font-size: 13px; color: #606266; margin-top: 6px; }
+.notify-time { font-size: 12px; color: #909399; margin-top: 6px; }
+</style>

@@ -1,0 +1,9 @@
+# Web 开发技术课程大作业 —— 后端依赖
+Django>=4.2,<5.0
+djangorestframework>=3.14,<3.16
+djangorestframework-simplejwt>=5.3
+django-cors-headers>=4.3
+django-filter>=23.2
+PyMySQL>=1.1
+openpyxl>=3.1
+Pillow>=10.0
