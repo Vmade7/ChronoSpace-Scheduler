@@ -26,15 +26,17 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import * as api from '../api'
+import { useNotificationStore } from '../stores/notifications'
 
 const rows = ref([])
 const filter = ref('')
+const notificationStore = useNotificationStore()
 
 function typeText(t) {
-  return { APPROVAL: '审批', COMMENT: '评论', LIKE: '点赞', SYSTEM: '系统' }[t] || t
+  return { APPROVAL: '审批', SYSTEM: '系统', AUTHORIZATION: '授权' }[t] || t
 }
 function typeTag(t) {
-  return { APPROVAL: 'warning', COMMENT: 'primary', LIKE: 'danger', SYSTEM: 'info' }[t] || 'info'
+  return { APPROVAL: 'warning', SYSTEM: 'info', AUTHORIZATION: 'success' }[t] || 'info'
 }
 
 async function load() {
@@ -46,17 +48,20 @@ async function load() {
 
 async function onRead(n) {
   if (!n.is_read) {
-    await api.markRead(n.id)
+    await notificationStore.markRead(n.id)
     load()
   }
 }
 
 async function onMarkAll() {
-  await api.markAllRead()
+  await notificationStore.markAllRead()
   load()
 }
 
-onMounted(load)
+onMounted(async () => {
+  await load()
+  await notificationStore.fetchUnread()
+})
 </script>
 
 <style scoped>
