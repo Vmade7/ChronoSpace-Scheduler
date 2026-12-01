@@ -53,7 +53,7 @@
           </template>
           <div v-if="hasConflict">
             <div v-for="(c, i) in conflictDetails" :key="i">
-              · [{{ c.severity }}] {{ c.message }}
+              · {{ severityText(c.severity) }}：{{ c.message }}
               <span v-if="c.suggestion" class="conflict-suggestion">（{{ c.suggestion }}）</span>
             </div>
             <template v-if="conflictDetails.length === 0">
@@ -63,6 +63,21 @@
             </template>
           </div>
         </el-alert>
+      </el-form-item>
+
+      <el-divider content-position="left">设备需求</el-divider>
+      <el-form-item label="绑定设备">
+        <div class="equip-editor">
+          <div v-for="(row, index) in form.equipment_items" :key="index" class="equip-row">
+            <el-select v-model="row.equipment" placeholder="选择设备" style="width: 220px" :disabled="!!row.rowId">
+              <el-option v-for="e in availableEquipment(row)" :key="e.id" :label="`${e.name}（可用 ${e.available_count}/${e.total_count}）`" :value="e.id" />
+            </el-select>
+            <el-input-number v-model="row.quantity" :min="1" :max="99" />
+            <el-button link type="danger" @click="removeEquipment(index)">移除</el-button>
+          </div>
+          <el-button v-if="equipmentList.length" plain size="small" @click="addEquipment">+ 添加设备</el-button>
+          <div class="form-tip">保存活动后自动绑定；库存不足会提示，可稍后在详情页调整。</div>
+        </div>
       </el-form-item>
 
       <el-divider content-position="left">其他信息</el-divider>
@@ -101,6 +116,8 @@ const isEdit = computed(() => !!route.params.id)
 
 const formRef = ref()
 const venues = ref([])
+const equipmentList = ref([])
+const originalEquipment = ref({})
 const editorMode = ref('edit')
 const conflictChecked = ref(false)
 const hasConflict = ref(false)
@@ -116,6 +133,7 @@ const typeMap = {
 const form = reactive({
   name: '', type: 'LECTURE', attendees: 30, cover: '', description: '',
   venue: null, date: '', start_time: '', end_time: '',
+  equipment_items: [],
   contact_name: '', contact_phone: '', credit_hours: 0, priority: 0,
 })
 
@@ -123,6 +141,7 @@ const rules = {
   name: [{ required: true, message: '请输入活动名称', trigger: 'blur' }],
   type: [{ required: true, message: '请选择类型', trigger: 'change' }],
   attendees: [{ required: true, message: '请输入参与人数', trigger: 'blur' }],
+  venue: [{ required: true, message: '请选择活动场地', trigger: 'change' }],
   date: [{ required: true, message: '请选择日期', trigger: 'change' }],
   start_time: [{ required: true, message: '请选择开始时间', trigger: 'change' }],
 }
@@ -157,6 +176,48 @@ async function onTimeChange() {
 }
 function onVenueChange() { onTimeChange() }
 
+function availableEquipment(row) {
+  const selected = new Set(form.equipment_items.filter(i => i !== row).map(i => i.equipment))
+  return equipmentList.value.filter(e => !selected.has(e.id))
+}
+function addEquipment() {
+  const used = new Set(form.equipment_items.map(i => i.equipment))
+  const first = equipmentList.value.find(e => !used.has(e.id))
+  if (!first) return ElMessage.warning('已没有可添加的设备')
+  form.equipment_items.push({ equipment: first.id, quantity: 1, rowId: null })
+}
+function removeEquipment(index) {
+  form.equipment_items.splice(index, 1)
+}
+
+async function syncEquipment(activityId) {
+  const selected = new Set()
+  const errors = []
+  for (const item of form.equipment_items) {
+    if (!item.equipment) continue
+    selected.add(item.equipment)
+    try {
+      if (item.rowId) {
+        await api.updateActivityEquipment(item.rowId, { quantity: item.quantity })
+      } else {
+        await api.bindEquipment({ activity: activityId, equipment: item.equipment, quantity: item.quantity })
+      }
+    } catch (e) {
+      errors.push(e?.response?.data?.message || '设备绑定失败')
+    }
+  }
+  for (const [equipmentId, rowId] of Object.entries(originalEquipment.value)) {
+    if (!selected.has(Number(equipmentId))) {
+      try { await api.deleteActivityEquipment(rowId) } catch { /* 忽略已删除 */ }
+    }
+  }
+  if (errors.length) {
+    ElMessage.warning(`活动已保存，但部分设备未绑定：${errors[0]}`)
+  }
+}
+
+function severityText(s) { return { ERROR: '严重冲突', WARNING: '提醒', INFO: '提示' }[s] || '提醒' }
+
 function buildPayload() {
   return {
     name: form.name, type: form.type, attendees: form.attendees,
@@ -180,6 +241,7 @@ async function save(submit) {
     id = created.id
     ElMessage.success('已保存')
   }
+  await syncEquipment(id)
   if (submit) {
     const res = await api.submitActivity(id)
     if (res.has_conflict) {
@@ -193,10 +255,20 @@ async function save(submit) {
 }
 
 onMounted(async () => {
-  const data = await api.getVenues({ page_size: 100 })
-  venues.value = data.results || data
+  const [venueData, equipmentData] = await Promise.all([
+    api.getVenues({ page_size: 100 }),
+    api.getEquipment({ page_size: 100 }),
+  ])
+  venues.value = venueData.results || venueData
+  equipmentList.value = equipmentData.results || equipmentData
   if (isEdit.value) {
-    const activity = await api.getActivity(route.params.id)
+    const [activity, aeData] = await Promise.all([
+      api.getActivity(route.params.id),
+      api.getActivityEquipment({ activity: route.params.id, page_size: 100 }),
+    ])
+    const rows = aeData.results || aeData
+    form.equipment_items = rows.map(r => ({ equipment: r.equipment, quantity: r.quantity, rowId: r.id }))
+    originalEquipment.value = Object.fromEntries(rows.map(r => [r.equipment, r.id]))
     Object.assign(form, {
       name: activity.name, type: activity.type, attendees: activity.attendees,
       cover: activity.cover || '', description: activity.description || '',
@@ -226,4 +298,7 @@ onMounted(async () => {
   background: #fafafa;
 }
 .conflict-suggestion { color: #909399; font-size: 12px; }
+.equip-editor { width: 100%; }
+.equip-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.form-tip { width: 100%; color: #94a3b8; font-size: 12px; margin-top: 4px; }
 </style>

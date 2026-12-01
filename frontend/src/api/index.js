@@ -5,7 +5,10 @@ export const register = (data) => request.post('/users/register/', data)
 export const login = (data) => request.post('/users/login/', data)
 export const logout = () => request.post('/users/logout/')
 export const changePassword = (data) => request.post('/users/change-password/', data)
-export const resetPassword = (data) => request.post('/users/reset-password/', data)
+export const verifyEmail = (token) => request.get(`/users/verify-email/${token}/`)
+export const resendVerification = (email) => request.post('/users/resend-verification/', { email })
+export const requestPasswordReset = (email) => request.post('/users/password-reset/', { email })
+export const confirmPasswordReset = (token, password) => request.post(`/users/password-reset/${token}/`, { password })
 export const getProfile = () => request.get('/users/profile/')
 export const updateProfile = (data) => request.put('/users/profile/', data)
 export const getUsers = (params) => request.get('/users/manage/', { params })
@@ -50,8 +53,6 @@ export const submitActivity = (id) => request.post(`/activities/${id}/submit/`)
 export const approveActivity = (id, remark) => request.post(`/activities/${id}/approve/`, { remark })
 export const rejectActivity = (id, remark) => request.post(`/activities/${id}/reject/`, { remark })
 export const withdrawActivity = (id) => request.post(`/activities/${id}/withdraw/`)
-export const startActivity = (id) => request.post(`/activities/${id}/start/`)
-export const endActivity = (id) => request.post(`/activities/${id}/end/`)
 export const cancelActivity = (id) => request.post(`/activities/${id}/cancel/`)
 export const getStateLog = (id) => request.get(`/activities/${id}/state_log/`)
 export const getConflictLogs = (params) => request.get('/conflict-logs/', { params })
@@ -64,6 +65,8 @@ export const overrideActivity = (id, reason) => request.post(`/activities/${id}/
 // 资源捆绑
 export const getActivityEquipment = (params) => request.get('/activities-equipment/', { params })
 export const bindEquipment = (data) => request.post('/activities-equipment/', data)
+export const updateActivityEquipment = (id, data) => request.patch(`/activities-equipment/${id}/`, data)
+export const deleteActivityEquipment = (id) => request.delete(`/activities-equipment/${id}/`)
 export const confirmEquipment = (id) => request.post(`/activities-equipment/${id}/confirm/`)
 export const returnEquipment = (id) => request.post(`/activities-equipment/${id}/return_equipment/`)
 
@@ -93,13 +96,6 @@ export const exportConflicts = () => request.get('/export/conflicts/', { respons
 export const getAuditLogs = (params) => request.get('/audit/', { params })
 
 // ============================ 评论 / 点赞 / 收藏 ============================
-export const getComments = (params) => request.get('/comments/', { params })
-export const createComment = (data) => request.post('/comments/', data)
-export const deleteComment = (id) => request.delete(`/comments/${id}/`)
-export const toggleLike = (activity) => request.post('/likes/toggle/', { activity })
-export const toggleFavorite = (activity) => request.post('/favorites/toggle/', { activity })
-export const getLikes = (params) => request.get('/likes/', { params })
-export const getFavorites = (params) => request.get('/favorites/', { params })
 
 // ============================ 消息通知 ============================
 export const getNotifications = (params) => request.get('/notifications/', { params })
