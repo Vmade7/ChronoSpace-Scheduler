@@ -56,7 +56,7 @@ class ActivityViewSet(viewsets.ModelViewSet):
         if self.action in ('create', 'update', 'partial_update', 'destroy',
                            'submit', 'withdraw', 'cancel'):
             return [IsAuthenticated(), IsOrganizerOrAdmin()]
-        if self.action in ('approve', 'reject', 'start', 'end', 'override', 'unlock'):
+        if self.action in ('approve', 'reject', 'override', 'unlock'):
             return [IsAdminUser()]
         return [IsAuthenticated()]
 
@@ -188,14 +188,14 @@ class ActivityViewSet(viewsets.ModelViewSet):
         if activity.status != Activity.STATUS_PENDING:
             return Response({'detail': '只有待审批活动可以审批'}, status=status.HTTP_400_BAD_REQUEST)
 
-        details = detect_conflicts(activity)
+        details = detect_conflicts(activity, for_approval=True)
         blockers = blocking_conflicts(details)
         if blockers:
             log_conflicts(activity, blockers)
-            details = detect_conflicts(activity)
+            details = detect_conflicts(activity, for_approval=True)
             blockers = blocking_conflicts(details)
             return Response({
-                'detail': '存在未裁决的严重冲突，无法直接审批通过；请先裁决或使用强制通过',
+                'detail': '存在未裁决的严重冲突或更早的待审批申请，无法直接审批通过；请先裁决、处理更早申请或使用强制通过',
                 'code': 'CONFLICT_BLOCKED',
                 'conflicts': blockers,
             }, status=status.HTTP_409_CONFLICT)
@@ -223,8 +223,15 @@ class ActivityViewSet(viewsets.ModelViewSet):
         if activity.status != Activity.STATUS_PENDING:
             return Response({'detail': '只有待审批活动可以强制通过'}, status=status.HTTP_400_BAD_REQUEST)
 
-        details = detect_conflicts(activity)
+        details = detect_conflicts(activity, for_approval=True)
         blockers = blocking_conflicts(details)
+        pending_blocks = [c for c in blockers if c.get('code') == 'PENDING_COMPETITION']
+        if pending_blocks:
+            return Response({
+                'detail': '存在更早的待审批申请，请先处理该申请，不能强制通过',
+                'code': 'PENDING_COMPETITION',
+                'conflicts': pending_blocks,
+            }, status=status.HTTP_409_CONFLICT)
         if not blockers:
             return Response({'detail': '当前没有严重冲突，直接审批通过即可'}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -274,22 +281,6 @@ class ActivityViewSet(viewsets.ModelViewSet):
             return Response({'detail': msg}, status=status.HTTP_400_BAD_REQUEST)
         return Response({'message': msg})
 
-    @action(detail=True, methods=['post'], permission_classes=[IsAdminUser])
-    def start(self, request, pk=None):
-        activity = self.get_object()
-        ok, msg = transition(activity, Activity.STATUS_IN_PROGRESS, request.user.username)
-        if not ok:
-            return Response({'detail': msg}, status=status.HTTP_400_BAD_REQUEST)
-        return Response({'message': msg})
-
-    @action(detail=True, methods=['post'], permission_classes=[IsAdminUser])
-    def end(self, request, pk=None):
-        activity = self.get_object()
-        ok, msg = transition(activity, Activity.STATUS_ENDED, request.user.username)
-        if not ok:
-            return Response({'detail': msg}, status=status.HTTP_400_BAD_REQUEST)
-        return Response({'message': msg})
-
     @action(detail=True, methods=['post'])
     def cancel(self, request, pk=None):
         activity = self.get_object()
@@ -324,7 +315,7 @@ class ActivityViewSet(viewsets.ModelViewSet):
     def conflicts(self, request, pk=None):
         """活动当前冲突详情：GET /api/activities/{id}/conflicts/"""
         activity = self.get_object()
-        details = detect_conflicts(activity)
+        details = detect_conflicts(activity, for_approval=activity.status == Activity.STATUS_PENDING)
         return Response({
             'has_conflict': bool(details),
             'blocking': bool(blocking_conflicts(details)),

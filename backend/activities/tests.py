@@ -112,6 +112,28 @@ class ActivityConflictTests(TestCase):
         second.refresh_from_db()
         self.assertEqual(second.status, Activity.STATUS_APPROVED)
 
+    def test_two_pending_same_slot_cannot_both_be_approved(self):
+        first = self._activity('先提交')
+        second = self._activity('后提交')
+        self.client.post(f'/api/activities/{first.id}/submit/')
+        self.client.post(f'/api/activities/{second.id}/submit/')
+        admin_client = APIClient()
+        admin_client.force_authenticate(self.admin)
+
+        # 先尝试审批后提交的活动，应被更早的待审批申请阻断
+        response = admin_client.post(f'/api/activities/{second.id}/approve/', {'remark': ''}, format='json')
+        self.assertEqual(response.status_code, 409)
+        self.assertTrue(any(c.get('code') == 'PENDING_COMPETITION'
+                            for c in response.json()['data']['conflicts']))
+
+        # 审批先提交的活动，应成功
+        response = admin_client.post(f'/api/activities/{first.id}/approve/', {'remark': ''}, format='json')
+        self.assertEqual(response.status_code, 200)
+
+        # 再审批后提交的活动，应被已通过活动阻断
+        response = admin_client.post(f'/api/activities/{second.id}/approve/', {'remark': ''}, format='json')
+        self.assertEqual(response.status_code, 409)
+
     def test_override_requires_reason_and_logs(self):
         activity = self._activity(status=Activity.STATUS_PENDING)
         other = self._activity('冲突', status=Activity.STATUS_APPROVED, organizer=self.other)

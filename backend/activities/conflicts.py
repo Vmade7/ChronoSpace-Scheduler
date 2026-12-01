@@ -140,7 +140,16 @@ def _decorate(activity: Activity, conflict: dict) -> dict:
     return conflict
 
 
-def _venue_conflicts(activity: Activity, exclude_activity_id=None) -> list[dict]:
+def _is_earlier_request(other: Activity, activity: Activity) -> bool:
+    """同一时段的两个待审批申请，谁的提交时间更早。"""
+    if not activity.pk or not other.pk:
+        return False
+    if other.created_at == activity.created_at:
+        return other.pk < activity.pk
+    return other.created_at < activity.created_at
+
+
+def _venue_conflicts(activity: Activity, exclude_activity_id=None, for_approval=False) -> list[dict]:
     conflicts: list[dict] = []
     if not activity.venue_id or not activity.date or not activity.start_time or not activity.end_time:
         return conflicts
@@ -182,10 +191,18 @@ def _venue_conflicts(activity: Activity, exclude_activity_id=None) -> list[dict]
         exclude_activity_id=exclude_activity_id or activity.pk,
     ):
         severity = SEVERITY_ERROR if other.status in COMMITTED_STATUSES else SEVERITY_WARNING
+        code = ''
+        message = f'与{_activity_label(other)}在 {other.start_time.strftime("%H:%M")}-{other.end_time.strftime("%H:%M")} 时间重叠'
+        if (for_approval and other.status == Activity.STATUS_PENDING
+                and _is_earlier_request(other, activity)):
+            severity = SEVERITY_ERROR
+            code = 'PENDING_COMPETITION'
+            message = f'存在更早的待审批申请{_activity_label(other)}，请先处理该申请或驳回本活动'
         conflicts.append({
             'type': 'VENUE_OVERLAP',
+            'code': code,
             'severity': severity,
-            'message': f'与{_activity_label(other)}在 {other.start_time.strftime("%H:%M")}-{other.end_time.strftime("%H:%M")} 时间重叠',
+            'message': message,
             'activity_id': activity.pk,
             'conflict_activity_id': other.pk,
             'conflict_activity_name': other.name,
@@ -201,7 +218,7 @@ def _venue_conflicts(activity: Activity, exclude_activity_id=None) -> list[dict]
     return conflicts
 
 
-def _organizer_conflicts(activity: Activity, exclude_activity_id=None) -> list[dict]:
+def _organizer_conflicts(activity: Activity, exclude_activity_id=None, for_approval=False) -> list[dict]:
     conflicts: list[dict] = []
     if not activity.organizer_id or not activity.date or not activity.start_time or not activity.end_time:
         return conflicts
@@ -216,10 +233,18 @@ def _organizer_conflicts(activity: Activity, exclude_activity_id=None) -> list[d
         if not time_overlaps(activity.start_time, activity.end_time, other.start_time, other.end_time):
             continue
         severity = SEVERITY_ERROR if other.status in COMMITTED_STATUSES else SEVERITY_WARNING
+        code = ''
+        message = f'组织者同时段已有{_activity_label(other)}'
+        if (for_approval and other.status == Activity.STATUS_PENDING
+                and _is_earlier_request(other, activity)):
+            severity = SEVERITY_ERROR
+            code = 'PENDING_COMPETITION'
+            message = f'存在更早的待审批申请{_activity_label(other)}，请先处理该申请或驳回本活动'
         conflicts.append({
             'type': 'ORGANIZER_OVERLAP',
+            'code': code,
             'severity': severity,
-            'message': f'组织者同时段已有{_activity_label(other)}',
+            'message': message,
             'activity_id': activity.pk,
             'conflict_activity_id': other.pk,
             'conflict_activity_name': other.name,
@@ -305,14 +330,14 @@ def _equipment_conflicts(activity: Activity, exclude_activity_id=None) -> list[d
 
 
 def detect_conflicts(activity: Activity, include_equipment: bool = True,
-                     exclude_activity_id=None) -> list[dict]:
+                     exclude_activity_id=None, for_approval: bool = False) -> list[dict]:
     """返回类型化冲突列表（已排序，严重级别高的在前）。
 
     activity 可以是未保存对象（用于冲突预检），此时依赖 pk 的设备/日志检查会自动跳过。
     """
     conflicts = []
-    conflicts.extend(_venue_conflicts(activity, exclude_activity_id))
-    conflicts.extend(_organizer_conflicts(activity, exclude_activity_id))
+    conflicts.extend(_venue_conflicts(activity, exclude_activity_id, for_approval))
+    conflicts.extend(_organizer_conflicts(activity, exclude_activity_id, for_approval))
     if include_equipment:
         conflicts.extend(_equipment_conflicts(activity, exclude_activity_id))
 
