@@ -42,6 +42,9 @@
     <el-container class="body">
       <el-header class="header">
         <div class="header-left">
+          <button v-if="canGoBack" class="back-btn" type="button" @click="goBack">
+            <el-icon><ArrowLeft /></el-icon><span>返回</span>
+          </button>
           <button class="icon-btn" type="button" :aria-label="collapsed ? '展开导航' : '收起导航'" @click="collapsed = !collapsed">
             <el-icon><Expand v-if="collapsed" /><Fold v-else /></el-icon>
           </button>
@@ -52,7 +55,7 @@
         </div>
 
         <div class="header-right">
-          <el-badge :value="unreadCount" :hidden="unreadCount === 0" class="notify-badge">
+          <el-badge :value="notifications.unreadCount" :hidden="notifications.unreadCount === 0" class="notify-badge">
             <button class="icon-btn" type="button" aria-label="消息通知" @click="$router.push('/notifications')">
               <el-icon><Bell /></el-icon>
             </button>
@@ -87,14 +90,14 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { useAuthStore } from '../stores/auth'
+import { useNotificationStore } from '../stores/notifications'
 import { visibleSections } from '../config/navigation'
-import * as api from '../api'
 
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 const collapsed = ref(false)
-const unreadCount = ref(0)
+const notifications = useNotificationStore()
 
 function syncCollapsed() {
   if (window.innerWidth < 900) collapsed.value = true
@@ -102,6 +105,13 @@ function syncCollapsed() {
 
 const sections = computed(() => visibleSections(auth.user))
 const defaultOpeneds = computed(() => sections.value.map((section) => section.key))
+const canGoBack = computed(() => route.name !== 'Dashboard')
+
+function goBack() {
+  if (window.history.length > 1) router.back()
+  else router.push('/dashboard')
+}
+
 const activeMenu = computed(() => {
   if (route.name === 'ActivityDetail' && !auth.isOrganizer) return '/plaza'
   return route.meta.activeMenu || route.path
@@ -134,12 +144,7 @@ onMounted(async () => {
   } catch (e) {
     // token 失效由拦截器处理
   }
-  try {
-    const data = await api.getUnreadCount()
-    unreadCount.value = data.unread_count
-  } catch (e) {
-    // ignore
-  }
+  await notifications.fetchUnread()
 })
 
 onBeforeUnmount(() => window.removeEventListener('resize', syncCollapsed))
@@ -376,9 +381,31 @@ onBeforeUnmount(() => window.removeEventListener('resize', syncCollapsed))
   color: #f8fafc;
 }
 
+.back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fff;
+  color: #475569;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all .15s ease;
+}
+
+.back-btn:hover {
+  color: #b45309;
+  border-color: #fdba74;
+  background: #fff7ed;
+}
+
 @media (max-width: 900px) {
   .header { padding: 0 14px; }
   .main { padding: 18px 14px 30px; }
   .user-name { display: none; }
+  .back-btn span { display: none; }
 }
 </style>
