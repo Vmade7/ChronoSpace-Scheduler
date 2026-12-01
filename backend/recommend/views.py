@@ -2,6 +2,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from common.permissions import IsOrganizerOrAdmin
 from recommend.serializers import RecommendSerializer
 from recommend.services import recommend_venues
 from resources.serializers import VenueSerializer
@@ -9,7 +10,7 @@ from resources.serializers import VenueSerializer
 
 class RecommendView(APIView):
     """智能推荐：GET /api/recommend/?date=&duration=&attendees=&venue_type=&equipment="""
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsOrganizerOrAdmin]
 
     def get(self, request):
         serializer = RecommendSerializer(data=request.query_params)

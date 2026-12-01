@@ -3,7 +3,7 @@ from datetime import date, time
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from activities.models import Activity, ActivityRegistration
+from activities.models import Activity
 from resources.models import Venue
 from users.models import OrganizerGrant
 from users.models import User
@@ -23,24 +23,8 @@ class IntegrityPermissionTests(TestCase):
             user=self.owner, status=OrganizerGrant.STATUS_APPROVED,
             granted_by=None, reason='测试授权',
         )
-        ActivityRegistration.objects.create(
-            activity=self.activity, user=self.other,
-            status=ActivityRegistration.STATUS_REGISTERED,
-        )
         self.client = APIClient()
         self.client.force_authenticate(self.other)
-
-    def test_user_cannot_check_in_for_someone_else(self):
-        response = self.client.post('/api/checkin/', {
-            'activity_id': self.activity.id, 'user_id': self.owner.id, 'status': 'on-time',
-        }, format='json')
-        self.assertEqual(response.status_code, 403)
-
-    def test_user_can_check_in_for_self(self):
-        response = self.client.post('/api/checkin/', {
-            'activity_id': self.activity.id, 'status': 'on-time',
-        }, format='json')
-        self.assertEqual(response.status_code, 201)
 
     def test_user_cannot_confirm_other_activity_usage(self):
         response = self.client.post('/api/usage/confirm/', {

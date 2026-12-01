@@ -35,21 +35,6 @@
               <el-button v-if="activity.status === 'IN_PROGRESS'" type="success" @click="doAction('end')">结束活动</el-button>
             </template>
 
-            <template v-if="!isOwner && !isAdmin">
-              <el-button
-                v-if="activity.is_registered"
-                type="warning"
-                plain
-                @click="onCancelRegistration"
-              >取消报名</el-button>
-              <el-button
-                v-else
-                type="primary"
-                :disabled="activity.status !== 'APPROVED' || isFull"
-                @click="onRegister"
-              >{{ isFull ? '报名已满' : '报名活动' }}</el-button>
-            </template>
-
             <el-button :type="liked ? 'danger' : 'default'" @click="onLike">
               <el-icon><Star /></el-icon> 点赞 ({{ likeCount }})
             </el-button>
@@ -158,10 +143,6 @@ function statusType(s) {
 function aeStatus(s) { return aeStatusMap[s] || s }
 
 const isOwner = computed(() => activity.value?.organizer === auth.user?.id)
-const isFull = computed(() => {
-  const a = activity.value
-  return !!(a && a.attendees && a.registration_count >= a.attendees)
-})
 const renderedDesc = computed(() => marked.parse(activity.value?.description || '暂无描述'))
 
 async function load() {
@@ -216,27 +197,6 @@ async function doAction(action) {
   else if (action === 'start') await api.startActivity(activity.value.id)
   else if (action === 'end') await api.endActivity(activity.value.id)
   ElMessage.success('操作成功')
-  load()
-}
-
-async function onRegister() {
-  try {
-    await api.registerActivity(activity.value.id)
-    ElMessage.success('报名成功')
-    load()
-  } catch (e) {
-    // 错误已由拦截器提示
-  }
-}
-
-async function onCancelRegistration() {
-  try {
-    await ElMessageBox.confirm('确认取消报名？', '提示', { type: 'warning' })
-  } catch {
-    return
-  }
-  await api.cancelRegistration(activity.value.id)
-  ElMessage.success('已取消报名')
   load()
 }
 

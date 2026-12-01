@@ -15,9 +15,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from activities.models import Activity, ConflictResolutionLog
+from activities.models import Activity, ActivityStateHistory, ConflictResolutionLog
 from common.permissions import IsAdminUser
-from integrity.models import CheckInRecord
 from resources.models import Equipment, Venue
 from stats.services import equipment_utilization, parse_range, venue_utilization
 
@@ -157,18 +156,96 @@ class MyStatsView(APIView):
             float(a.credit_hours or 0) for a in my_activities
             if a.status in [Activity.STATUS_ENDED, Activity.STATUS_IN_PROGRESS]
         )
-        checkins = CheckInRecord.objects.filter(user=request.user)
-        attendance_total = checkins.count()
-        attendance_normal = checkins.filter(status=CheckInRecord.STATUS_ON_TIME).count()
-        attendance_rate = round(attendance_normal / attendance_total * 100, 1) if attendance_total else 100
 
         return Response({
             'activity_count': my_activities.count(),
             'approved_count': my_activities.filter(status=Activity.STATUS_APPROVED).count(),
             'ended_count': my_activities.filter(status=Activity.STATUS_ENDED).count(),
             'total_credit_hours': round(total_credit_hours, 1),
-            'attendance_rate': attendance_rate,
         })
+
+
+class GovernanceStatsView(APIView):
+    """治理统计：冲突率、平均审批时长、冲突分布。
+
+    GET /api/stats/governance/?start_date=&end_date=
+    """
+    permission_classes = [IsAdminUser]
+
+    def get(self, request):
+        start, end = _range_from_request(request)
+
+        submitted = Activity.objects.filter(date__range=(start, end)).exclude(
+            status__in=[Activity.STATUS_DRAFT, Activity.STATUS_CANCELLED]
+        )
+        total_submitted = submitted.count()
+        with_conflict = submitted.filter(
+            conflict_logs_as_activity__isnull=False
+        ).distinct().count()
+        conflict_rate = round(with_conflict / total_submitted * 100, 1) if total_submitted else 0.0
+
+        # 平均审批时长（小时）：待审批 -> 已通过
+        durations = []
+        approve_entries = ActivityStateHistory.objects.filter(
+            to_status=Activity.STATUS_APPROVED,
+            from_status=Activity.STATUS_PENDING,
+            activity__date__range=(start, end),
+        ).select_related('activity')
+        for h in approve_entries:
+            pending = ActivityStateHistory.objects.filter(
+                activity=h.activity,
+                to_status=Activity.STATUS_PENDING,
+                created_at__lt=h.created_at,
+            ).order_by('-created_at').first()
+            if pending:
+                durations.append((h.created_at - pending.created_at).total_seconds() / 3600)
+        avg_approval_hours = round(sum(durations) / len(durations), 1) if durations else 0.0
+
+        conflict_by_type = list(
+            ConflictResolutionLog.objects.filter(activity__date__range=(start, end))
+            .values('conflict_type').annotate(count=Count('id')).order_by('-count')
+        )
+        conflict_by_severity = list(
+            ConflictResolutionLog.objects.filter(activity__date__range=(start, end))
+            .values('severity').annotate(count=Count('id')).order_by('-count')
+        )
+
+        return Response({
+            'conflict_rate': conflict_rate,
+            'total_submitted': total_submitted,
+            'with_conflict': with_conflict,
+            'avg_approval_hours': avg_approval_hours,
+            'approved_count': approve_entries.count(),
+            'conflict_by_type': conflict_by_type,
+            'conflict_by_severity': conflict_by_severity,
+        })
+
+
+class ExportConflictsView(APIView):
+    """导出冲突报告 Excel：GET /api/export/conflicts/"""
+    permission_classes = [IsAdminUser]
+
+    def get(self, request):
+        wb = Workbook()
+        ws = wb.active
+        ws.title = '冲突报告'
+        ws.append(['ID', '活动', '冲突类型', '级别', '冲突对象', '裁决策略', '裁决结果', '原因', '裁决人', '时间'])
+
+        qs = ConflictResolutionLog.objects.select_related('activity', 'conflict_with_activity').all()
+        for c in qs:
+            ws.append([
+                c.id, c.activity.name, c.conflict_type, c.severity,
+                c.conflict_with_activity.name if c.conflict_with_activity else '',
+                c.get_resolution_strategy_display(), c.get_resolution_result_display(),
+                c.reason, c.resolved_by, c.created_at.strftime('%Y-%m-%d %H:%M'),
+            ])
+
+        response = HttpResponse(
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        )
+        response['Content-Disposition'] = 'attachment; filename=conflicts.xlsx'
+        wb.save(response)
+        return response
 
 
 class ExportActivitiesView(APIView):

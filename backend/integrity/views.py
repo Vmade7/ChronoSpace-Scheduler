@@ -8,64 +8,11 @@ from rest_framework.views import APIView
 
 from activities.models import Activity
 from common.permissions import IsAdminUser
-from integrity.models import OrgIntegrityRecord, VenueUsageLog, CheckInRecord
+from integrity.models import OrgIntegrityRecord, VenueUsageLog
 from integrity.serializers import (
-    OrgIntegrityRecordSerializer, VenueUsageLogSerializer,
-    CheckInRecordSerializer, CheckInCreateSerializer, UsageConfirmSerializer,
+    OrgIntegrityRecordSerializer, VenueUsageLogSerializer, UsageConfirmSerializer,
 )
 from integrity.services import ensure_record, recalc_integrity, refresh_rankings
-
-
-class CheckInView(APIView):
-    """签到：POST /api/checkin/（防重复 + 服务端时间 + 诚信分联动）"""
-    permission_classes = [IsAuthenticated]
-
-    def post(self, request):
-        serializer = CheckInCreateSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        d = serializer.validated_data
-        activity_id = d['activity_id']
-        target_user_id = d.get('user_id') or request.user.id
-
-        # 普通用户只能给自己签到；管理员或本活动组织者可以代签
-        activity_for_check = Activity.objects.filter(id=activity_id).select_related('organizer').first()
-        can_proxy = request.user.is_admin or (
-            activity_for_check and request.user.is_organizer
-            and activity_for_check.organizer_id == request.user.id
-        )
-        if target_user_id != request.user.id and not can_proxy:
-            raise PermissionDenied('只能给自己签到')
-
-        activity = Activity.objects.filter(id=activity_id).first()
-        if activity is None:
-            return Response({'detail': '活动不存在'}, status=status.HTTP_404_NOT_FOUND)
-        if activity.status not in (Activity.STATUS_APPROVED, Activity.STATUS_IN_PROGRESS, Activity.STATUS_ENDED):
-            return Response({'detail': '活动尚未通过审批，不能签到'}, status=status.HTTP_400_BAD_REQUEST)
-
-        check_status = d['status']
-        if check_status != CheckInRecord.STATUS_ON_TIME and not request.user.is_admin:
-            raise PermissionDenied('只有管理员可以标记迟到/缺勤')
-
-        target_user = get_user_model().objects.filter(id=target_user_id).first()
-        if target_user is None:
-            return Response({'detail': '用户不存在'}, status=status.HTTP_404_NOT_FOUND)
-
-        if activity.registration_required and not activity.registrations.filter(
-            user_id=target_user_id, status='REGISTERED',
-        ).exists():
-            return Response({'detail': '该用户未报名此活动，不能签到'}, status=status.HTTP_400_BAD_REQUEST)
-
-        if CheckInRecord.objects.filter(activity_id=activity_id, user_id=target_user_id).exists():
-            return Response({'detail': '该用户已签到，无需重复签到'}, status=status.HTTP_400_BAD_REQUEST)
-
-        record = CheckInRecord.objects.create(
-            activity_id=activity_id, user_id=target_user_id, status=check_status,
-        )
-        # 迟到/缺勤联动目标用户的诚信分
-        if check_status in (CheckInRecord.STATUS_LATE, CheckInRecord.STATUS_ABSENT):
-            recalc_integrity(target_user)
-
-        return Response(CheckInRecordSerializer(record).data, status=status.HTTP_201_CREATED)
 
 
 class UsageConfirmView(APIView):
@@ -159,21 +106,6 @@ class IntegrityBlacklistView(APIView):
     def get(self, request):
         qs = OrgIntegrityRecord.objects.filter(is_blacklisted=True).select_related('organizer')
         return Response(OrgIntegrityRecordSerializer(qs, many=True).data)
-
-
-class CheckInRecordViewSet(viewsets.ReadOnlyModelViewSet):
-    """签到记录查询：/api/checkin-records/"""
-    serializer_class = CheckInRecordSerializer
-    permission_classes = [IsAuthenticated]
-    filterset_fields = ['activity', 'user', 'status']
-    search_fields = ['user__username', 'user__name', 'activity__name']
-    ordering_fields = ['check_in_time']
-
-    def get_queryset(self):
-        qs = CheckInRecord.objects.select_related('user', 'activity').all()
-        if not self.request.user.is_admin:
-            qs = qs.filter(user=self.request.user)
-        return qs
 
 
 class VenueUsageLogViewSet(viewsets.ReadOnlyModelViewSet):

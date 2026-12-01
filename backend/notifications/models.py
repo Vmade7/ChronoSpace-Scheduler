@@ -9,11 +9,13 @@ class Notification(BaseModel):
     TYPE_COMMENT = 'COMMENT'
     TYPE_LIKE = 'LIKE'
     TYPE_SYSTEM = 'SYSTEM'
+    TYPE_AUTHORIZATION = 'AUTHORIZATION'
     TYPE_CHOICES = (
         (TYPE_APPROVAL, '审批'),
         (TYPE_COMMENT, '评论'),
         (TYPE_LIKE, '点赞'),
         (TYPE_SYSTEM, '系统'),
+        (TYPE_AUTHORIZATION, '授权'),
     )
 
     user = models.ForeignKey('users.User', on_delete=models.CASCADE, related_name='notifications')

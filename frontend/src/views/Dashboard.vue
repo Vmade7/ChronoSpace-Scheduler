@@ -30,9 +30,8 @@
       <template #header>快捷入口</template>
       <div class="quick-btns">
         <el-button v-if="auth.isOrganizer" type="primary" @click="$router.push('/activities/create')">发布活动</el-button>
-        <el-button plain @click="$router.push('/recommend')">智能推荐</el-button>
+        <el-button v-if="auth.isOrganizer" plain @click="$router.push('/recommend')">智能推荐</el-button>
         <el-button v-if="auth.isOrganizer" plain @click="$router.push('/activities')">我的活动</el-button>
-        <el-button v-if="auth.isOrganizer" plain @click="$router.push('/checkin')">签到打卡</el-button>
         <el-button plain @click="$router.push('/calendar')">查看日历</el-button>
         <el-button v-if="isAdmin" type="warning" plain @click="$router.push('/approval')">审批管理</el-button>
       </div>
@@ -76,7 +75,7 @@ const isAdmin = computed(() => auth.isAdmin)
 const stats = ref({
   ongoing_count: 0, pending_count: 0, venue_usage_rate: 0, my_integrity: 100,
   total_activities: 0, total_venues: 0, total_equipment: 0, recent_activities: [],
-  my_registration_count: 0,
+  today_activity_count: 0,
 })
 const recentActivities = ref([])
 const chartRef = ref()
@@ -92,7 +91,7 @@ const cards = computed(() => {
     ]
   }
   return [
-    { label: '我的报名', value: stats.value.my_registration_count, icon: 'Tickets', color: '#ffa500' },
+    { label: '今日活动', value: stats.value.today_activity_count, icon: 'Calendar', color: '#ffa500' },
     { label: '进行中活动', value: stats.value.ongoing_count, icon: 'VideoPlay', color: '#e6a23c' },
     { label: '我的诚信分', value: stats.value.my_integrity, icon: 'Star', color: '#67c23a' },
   ]
@@ -111,9 +110,6 @@ async function load() {
   if (isAdmin.value) {
     const venueUsage = await api.getVenueUsageStats()
     renderChart(venueUsage.slice(0, 6))
-  } else {
-    const regs = await api.getMyRegistrations({ page_size: 1 })
-    stats.value.my_registration_count = regs.count || 0
   }
 }
 

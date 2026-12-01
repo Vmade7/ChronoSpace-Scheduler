@@ -1,6 +1,5 @@
 from django.db import transaction
 from django.db.models import Q
-from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -17,10 +16,10 @@ from activities.conflicts import (
     log_conflicts,
 )
 from activities.models import (
-    Activity, ActivityEquipment, ActivityRegistration, ActivityStateHistory, ConflictResolutionLog,
+    Activity, ActivityEquipment, ActivityStateHistory, ConflictResolutionLog,
 )
 from activities.serializers import (
-    ActivitySerializer, ActivityEquipmentSerializer, ActivityRegistrationSerializer,
+    ActivitySerializer, ActivityEquipmentSerializer,
     ActivityStateHistorySerializer, ConflictCheckSerializer,
     ConflictResolutionLogSerializer, OverrideConflictSerializer,
     ResolveConflictSerializer,
@@ -63,13 +62,13 @@ class ActivityViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = Activity.objects.select_related('venue', 'organizer').prefetch_related(
-            'activity_equipment__equipment', 'registrations',
+            'activity_equipment__equipment',
         )
         if self.request.user.is_admin:
             return qs
         # 管理动作只看自己的；普通浏览/详情可看公开活动
         if self.action in ('list', 'update', 'partial_update', 'destroy', 'submit',
-                           'withdraw', 'cancel', 'registrations', 'conflicts'):
+                           'withdraw', 'cancel', 'conflicts'):
             return qs.filter(organizer=self.request.user)
         return qs.filter(
             Q(organizer=self.request.user)
@@ -301,77 +300,6 @@ class ActivityViewSet(viewsets.ModelViewSet):
         if not ok:
             return Response({'detail': msg}, status=status.HTTP_400_BAD_REQUEST)
         return Response({'message': msg})
-
-    @action(detail=True, methods=['post'])
-    def register(self, request, pk=None):
-        """报名活动：只有已通过活动可报名；满员直接拒绝。"""
-        activity = Activity.objects.select_related('venue', 'organizer').filter(pk=pk).first()
-        if activity is None:
-            return Response({'detail': '活动不存在'}, status=status.HTTP_404_NOT_FOUND)
-        if not activity.registration_required:
-            return Response({'detail': '该活动无需报名'}, status=status.HTTP_400_BAD_REQUEST)
-        if activity.status != Activity.STATUS_APPROVED:
-            return Response({'detail': '只有已通过活动可以报名'}, status=status.HTTP_400_BAD_REQUEST)
-        if activity.registration_deadline and timezone.now() > activity.registration_deadline:
-            return Response({'detail': '报名已截止'}, status=status.HTTP_400_BAD_REQUEST)
-
-        count = activity.registrations.filter(
-            status=ActivityRegistration.STATUS_REGISTERED
-        ).count()
-        if activity.attendees and count >= activity.attendees:
-            return Response({'detail': '活动报名已满'}, status=status.HTTP_400_BAD_REQUEST)
-
-        registration = activity.registrations.filter(user=request.user).first()
-        if registration and registration.status == ActivityRegistration.STATUS_REGISTERED:
-            return Response({'detail': '你已经报名该活动'}, status=status.HTTP_400_BAD_REQUEST)
-        if registration:
-            registration.status = ActivityRegistration.STATUS_REGISTERED
-            registration.cancelled_at = None
-            registration.save(update_fields=['status', 'cancelled_at', 'updated_at'])
-        else:
-            registration = ActivityRegistration.objects.create(
-                activity=activity, user=request.user,
-                status=ActivityRegistration.STATUS_REGISTERED,
-            )
-        return Response(ActivityRegistrationSerializer(registration).data, status=status.HTTP_201_CREATED)
-
-    @action(detail=True, methods=['post'], url_path='cancel-registration')
-    def cancel_registration(self, request, pk=None):
-        """取消报名：活动开始前可取消；释放名额。"""
-        activity = Activity.objects.filter(pk=pk).first()
-        if activity is None:
-            return Response({'detail': '活动不存在'}, status=status.HTTP_404_NOT_FOUND)
-        registration = activity.registrations.filter(user=request.user).first()
-        if registration is None or registration.status != ActivityRegistration.STATUS_REGISTERED:
-            return Response({'detail': '你还没有报名该活动'}, status=status.HTTP_400_BAD_REQUEST)
-        if activity.status != Activity.STATUS_APPROVED:
-            return Response({'detail': '活动已开始或已结束，不能取消报名'}, status=status.HTTP_400_BAD_REQUEST)
-        registration.status = ActivityRegistration.STATUS_CANCELLED
-        registration.cancelled_at = timezone.now()
-        registration.save(update_fields=['status', 'cancelled_at', 'updated_at'])
-        return Response(ActivityRegistrationSerializer(registration).data)
-
-    @action(detail=True, methods=['get'])
-    def registrations(self, request, pk=None):
-        """活动报名名单：组织者或管理员可看。"""
-        activity = self.get_object()
-        if not (request.user.is_admin or request.user.is_organizer):
-            raise PermissionDenied('需要组织者权限')
-        qs = activity.registrations.select_related('user').filter(
-            status=ActivityRegistration.STATUS_REGISTERED
-        ).order_by('created_at')
-        return Response(ActivityRegistrationSerializer(qs, many=True).data)
-
-    @action(detail=False, methods=['get'])
-    def my_registrations(self, request):
-        """我的报名：当前用户所有有效报名。"""
-        qs = ActivityRegistration.objects.filter(
-            user=request.user, status=ActivityRegistration.STATUS_REGISTERED,
-        ).select_related('activity', 'activity__venue', 'user').order_by('-created_at')
-        page = self.paginate_queryset(qs)
-        if page is not None:
-            return self.get_paginated_response(ActivityRegistrationSerializer(page, many=True).data)
-        return Response(ActivityRegistrationSerializer(qs, many=True).data)
 
     @action(detail=True, methods=['post'], permission_classes=[IsAdminUser])
     def unlock(self, request, pk=None):

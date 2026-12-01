@@ -38,7 +38,7 @@ INSTALLED_APPS = [
     'resources',       # 场地 / 设备 / 捆绑模板
     'activities',      # 活动 + 状态机 + 冲突检测 + 审批
     'recommend',       # 多因子智能推荐引擎
-    'integrity',       # 签到 / 使用确认 / 诚信度
+    'integrity',       # 使用确认 / 诚信度
     'stats',           # 统计报表 + Excel 导出
     'audit',           # 审计日志
     'social',          # 评论 / 点赞 / 收藏

@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from integrity.models import OrgIntegrityRecord, VenueUsageLog, CheckInRecord
+from integrity.models import OrgIntegrityRecord, VenueUsageLog
 
 
 class OrgIntegrityRecordSerializer(serializers.ModelSerializer):
@@ -19,22 +19,6 @@ class VenueUsageLogSerializer(serializers.ModelSerializer):
     class Meta:
         model = VenueUsageLog
         fields = '__all__'
-
-
-class CheckInRecordSerializer(serializers.ModelSerializer):
-    user_name = serializers.CharField(source='user.name', read_only=True)
-    user_username = serializers.CharField(source='user.username', read_only=True)
-    activity_name = serializers.CharField(source='activity.name', read_only=True)
-
-    class Meta:
-        model = CheckInRecord
-        fields = '__all__'
-
-
-class CheckInCreateSerializer(serializers.Serializer):
-    activity_id = serializers.IntegerField()
-    user_id = serializers.IntegerField(required=False)
-    status = serializers.ChoiceField(choices=['on-time', 'late', 'absent'], default='on-time')
 
 
 class UsageConfirmSerializer(serializers.Serializer):

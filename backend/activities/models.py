@@ -53,14 +53,12 @@ class Activity(BaseModel):
     contact_name = models.CharField('联系人姓名', max_length=50, blank=True, default='')
     contact_phone = models.CharField('联系人电话', max_length=20, blank=True, default='')
     description = models.TextField('活动描述（Markdown）', blank=True, default='')
-    cover = models.ImageField('活动封面图', upload_to='activities/', null=True, blank=True)
+    cover = models.CharField('活动封面图', max_length=500, null=True, blank=True)
     status = models.CharField('状态', max_length=20, choices=STATUS_CHOICES, default=STATUS_DRAFT)
     state_updated_at = models.DateTimeField('状态更新时间', null=True, blank=True)
     credit_hours = models.DecimalField('学分时长（小时）', max_digits=3, decimal_places=1, default=0)
     priority = models.IntegerField('优先级', default=0)
     approval_remark = models.TextField('审批备注', blank=True, default='')
-    registration_required = models.BooleanField('是否需要报名', default=True)
-    registration_deadline = models.DateTimeField('报名截止时间', null=True, blank=True)
     is_locked = models.BooleanField('是否锁定', default=False)
     locked_reason = models.TextField('锁定原因', blank=True, default='')
 
@@ -72,36 +70,6 @@ class Activity(BaseModel):
 
     def __str__(self):
         return self.name
-
-
-class ActivityRegistration(BaseModel):
-    """活动报名：学生/教师对已通过活动报名或取消报名。"""
-    STATUS_REGISTERED = 'REGISTERED'
-    STATUS_CANCELLED = 'CANCELLED'
-    STATUS_CHOICES = (
-        (STATUS_REGISTERED, '已报名'),
-        (STATUS_CANCELLED, '已取消'),
-    )
-
-    activity = models.ForeignKey(Activity, on_delete=models.CASCADE, related_name='registrations')
-    user = models.ForeignKey('users.User', on_delete=models.CASCADE, related_name='activity_registrations')
-    status = models.CharField('报名状态', max_length=20, choices=STATUS_CHOICES, default=STATUS_REGISTERED)
-    cancelled_at = models.DateTimeField('取消时间', null=True, blank=True)
-
-    class Meta:
-        db_table = 'activity_registrations'
-        verbose_name = '活动报名'
-        verbose_name_plural = verbose_name
-        constraints = [
-            models.UniqueConstraint(fields=['activity', 'user'], name='unique_activity_registration'),
-        ]
-        indexes = [
-            models.Index(fields=['activity', 'status']),
-            models.Index(fields=['user', 'status']),
-        ]
-
-    def __str__(self):
-        return f'{self.user.username} -> {self.activity.name} ({self.status})'
 
 
 class ActivityEquipment(BaseModel):

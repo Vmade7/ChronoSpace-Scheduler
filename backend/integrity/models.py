@@ -55,31 +55,3 @@ class VenueUsageLog(BaseModel):
 
     def __str__(self):
         return f'{self.activity.name} - {self.status}'
-
-
-class CheckInRecord(BaseModel):
-    """签到记录表。"""
-    STATUS_ON_TIME = 'on-time'
-    STATUS_LATE = 'late'
-    STATUS_ABSENT = 'absent'
-    STATUS_CHOICES = (
-        (STATUS_ON_TIME, '正常'),
-        (STATUS_LATE, '迟到'),
-        (STATUS_ABSENT, '缺勤'),
-    )
-
-    activity = models.ForeignKey(Activity, on_delete=models.CASCADE, related_name='checkin_records')
-    user = models.ForeignKey('users.User', on_delete=models.CASCADE, related_name='checkin_records')
-    check_in_time = models.DateTimeField('签到时间', auto_now_add=True)
-    status = models.CharField('签到状态', max_length=20, choices=STATUS_CHOICES, default=STATUS_ON_TIME)
-
-    class Meta:
-        db_table = 'check_in_records'
-        verbose_name = '签到记录'
-        verbose_name_plural = verbose_name
-        constraints = [
-            models.UniqueConstraint(fields=['activity', 'user'], name='unique_checkin'),
-        ]
-
-    def __str__(self):
-        return f'{self.user.username} @ {self.activity.name}'

@@ -1,15 +1,13 @@
 from rest_framework import serializers
 
 from activities.models import (
-    Activity, ActivityEquipment, ActivityRegistration, ActivityStateHistory, ConflictResolutionLog,
+    Activity, ActivityEquipment, ActivityStateHistory, ConflictResolutionLog,
 )
 
 
 class ActivitySerializer(serializers.ModelSerializer):
     venue_name = serializers.CharField(source='venue.name', read_only=True)
     organizer_name = serializers.CharField(source='organizer.name', read_only=True)
-    registration_count = serializers.SerializerMethodField()
-    is_registered = serializers.SerializerMethodField()
 
     class Meta:
         model = Activity
@@ -19,17 +17,6 @@ class ActivitySerializer(serializers.ModelSerializer):
             'organizer', 'status', 'state_updated_at', 'approval_remark',
             'is_locked', 'locked_reason', 'created_at', 'updated_at',
         ]
-
-    def get_registration_count(self, obj):
-        return obj.registrations.filter(status=ActivityRegistration.STATUS_REGISTERED).count()
-
-    def get_is_registered(self, obj):
-        request = self.context.get('request')
-        if not request or not request.user or not request.user.is_authenticated:
-            return False
-        return obj.registrations.filter(
-            user=request.user, status=ActivityRegistration.STATUS_REGISTERED,
-        ).exists()
 
     def validate(self, attrs):
         instance = self.instance
@@ -60,21 +47,6 @@ class ActivitySerializer(serializers.ModelSerializer):
         if errors:
             raise serializers.ValidationError(errors)
         return attrs
-
-
-class ActivityRegistrationSerializer(serializers.ModelSerializer):
-    activity_name = serializers.CharField(source='activity.name', read_only=True)
-    venue_name = serializers.CharField(source='activity.venue.name', read_only=True, default='')
-    date = serializers.DateField(source='activity.date', read_only=True)
-    start_time = serializers.TimeField(source='activity.start_time', read_only=True)
-    end_time = serializers.TimeField(source='activity.end_time', read_only=True)
-    user_name = serializers.CharField(source='user.name', read_only=True)
-    user_username = serializers.CharField(source='user.username', read_only=True)
-
-    class Meta:
-        model = ActivityRegistration
-        fields = '__all__'
-        read_only_fields = ['user', 'status', 'cancelled_at']
 
 
 class ActivityEquipmentSerializer(serializers.ModelSerializer):

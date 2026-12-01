@@ -14,6 +14,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from activities.models import Activity
 from audit.services import log as audit_log
 from common.permissions import IsAdminUser
+from notifications.models import Notification, notify
 from users.models import OrganizerGrant, PersonLedger, User
 from users.serializers import (
     UserSerializer, PersonLedgerSerializer, RegisterSerializer, ProfileSerializer,
@@ -155,6 +156,10 @@ class UserViewSet(viewsets.ModelViewSet):
             operator=request.user.username, operation='UPDATE', target_type='USER',
             target_id=user.id, after={'organizer': 'APPROVED', 'reason': reason}, request=request,
         )
+        notify(
+            user, Notification.TYPE_AUTHORIZATION, '已授予组织活动权限',
+            f'管理员已授予你组织活动权限' + (f'：{reason}' if reason else ''),
+        )
         return Response(UserSerializer(user).data)
 
     @action(detail=True, methods=['post'])
@@ -181,6 +186,10 @@ class UserViewSet(viewsets.ModelViewSet):
             operator=request.user.username, operation='UPDATE', target_type='USER',
             target_id=user.id, after={'organizer': 'REVOKED', 'reason': reason, 'locked_drafts': locked},
             request=request,
+        )
+        notify(
+            user, Notification.TYPE_AUTHORIZATION, '组织活动权限已被撤销',
+            f'管理员已撤销你的组织活动权限' + (f'：{reason}' if reason else ''),
         )
         return Response({'message': f'已撤销组织权限，锁定 {locked} 个草稿', 'user': UserSerializer(user).data})
 

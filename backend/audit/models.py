@@ -11,7 +11,6 @@ class AuditLog(BaseModel):
     OPERATION_APPROVE = 'APPROVE'
     OPERATION_REJECT = 'REJECT'
     OPERATION_CANCEL = 'CANCEL'
-    OPERATION_CHECKIN = 'CHECKIN'
     OPERATION_OVERRIDE = 'OVERRIDE'
     OPERATION_RESOLVE = 'RESOLVE'
     OPERATION_CHOICES = (
@@ -21,7 +20,6 @@ class AuditLog(BaseModel):
         (OPERATION_APPROVE, '审批通过'),
         (OPERATION_REJECT, '审批驳回'),
         (OPERATION_CANCEL, '取消'),
-        (OPERATION_CHECKIN, '签到'),
         (OPERATION_OVERRIDE, '强制通过'),
         (OPERATION_RESOLVE, '冲突裁决'),
     )

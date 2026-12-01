@@ -130,14 +130,12 @@ CREATE TABLE IF NOT EXISTS activities (
     contact_name     VARCHAR(50)  NOT NULL DEFAULT '',
     contact_phone    VARCHAR(20)  NOT NULL DEFAULT '',
     description      LONGTEXT     NOT NULL,
-    cover            VARCHAR(100) NULL,
+    cover            VARCHAR(500) NULL,
     status           VARCHAR(20)  NOT NULL DEFAULT 'DRAFT' COMMENT 'DRAFT/PENDING/APPROVED/REJECTED/IN_PROGRESS/ENDED/CANCELLED/WITHDRAWN',
     state_updated_at DATETIME(6)  NULL,
     credit_hours     DECIMAL(3,1) NOT NULL DEFAULT 0,
     priority         INT          NOT NULL DEFAULT 0,
     approval_remark  LONGTEXT     NOT NULL,
-    registration_required TINYINT(1) NOT NULL DEFAULT 1,
-    registration_deadline DATETIME(6) NULL,
     is_locked        TINYINT(1)   NOT NULL DEFAULT 0,
     locked_reason    LONGTEXT     NOT NULL,
     created_at       DATETIME(6)  NOT NULL,
@@ -146,24 +144,6 @@ CREATE TABLE IF NOT EXISTS activities (
     CONSTRAINT fk_activities_organizer FOREIGN KEY (organizer_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE INDEX idx_activities_venue_date ON activities (venue_id, date);
-
--- ---------------------------------------------------------------------
--- 4.1 activity_registrations（活动报名）
--- ---------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS activity_registrations (
-    id           BIGINT AUTO_INCREMENT PRIMARY KEY,
-    activity_id  BIGINT      NOT NULL,
-    user_id      BIGINT      NOT NULL,
-    status       VARCHAR(20) NOT NULL DEFAULT 'REGISTERED' COMMENT 'REGISTERED/CANCELLED',
-    cancelled_at DATETIME(6) NULL,
-    created_at   DATETIME(6) NOT NULL,
-    updated_at   DATETIME(6) NOT NULL,
-    CONSTRAINT fk_reg_activity FOREIGN KEY (activity_id) REFERENCES activities(id) ON DELETE CASCADE,
-    CONSTRAINT fk_reg_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-    CONSTRAINT unique_activity_registration UNIQUE (activity_id, user_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-CREATE INDEX idx_reg_activity_status ON activity_registrations (activity_id, status);
-CREATE INDEX idx_reg_user_status ON activity_registrations (user_id, status);
 
 -- ---------------------------------------------------------------------
 -- 5. activity_equipment（活动-设备关联表）
@@ -292,22 +272,6 @@ CREATE TABLE IF NOT EXISTS conflict_resolution_logs (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ---------------------------------------------------------------------
--- 12. check_in_records（签到记录表）
--- ---------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS check_in_records (
-    id             BIGINT AUTO_INCREMENT PRIMARY KEY,
-    activity_id    BIGINT      NOT NULL,
-    user_id        BIGINT      NOT NULL,
-    check_in_time  DATETIME(6) NOT NULL,
-    status         VARCHAR(20) NOT NULL DEFAULT 'on-time' COMMENT 'on-time/late/absent',
-    created_at     DATETIME(6) NOT NULL,
-    updated_at     DATETIME(6) NOT NULL,
-    CONSTRAINT fk_cir_activity FOREIGN KEY (activity_id) REFERENCES activities(id) ON DELETE CASCADE,
-    CONSTRAINT fk_cir_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-    CONSTRAINT unique_checkin UNIQUE (activity_id, user_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
--- ---------------------------------------------------------------------
 -- 13. comments（评论表 —— 加分项）
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS comments (
@@ -355,7 +319,7 @@ CREATE TABLE IF NOT EXISTS favorites (
 CREATE TABLE IF NOT EXISTS notifications (
     id         BIGINT AUTO_INCREMENT PRIMARY KEY,
     user_id    BIGINT       NOT NULL,
-    type       VARCHAR(20)  NOT NULL DEFAULT 'SYSTEM' COMMENT 'APPROVAL/COMMENT/LIKE/SYSTEM',
+    type       VARCHAR(20)  NOT NULL DEFAULT 'SYSTEM' COMMENT 'APPROVAL/COMMENT/LIKE/SYSTEM/AUTHORIZATION',
     title      VARCHAR(200) NOT NULL,
     content    LONGTEXT     NOT NULL,
     is_read    TINYINT(1)   NOT NULL DEFAULT 0,

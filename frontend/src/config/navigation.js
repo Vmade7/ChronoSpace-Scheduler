@@ -23,8 +23,7 @@ export const NAV_SECTIONS = [
     icon: 'Calendar',
     items: [
       { path: '/plaza', title: '活动广场', icon: 'Compass' },
-      { path: '/my-registrations', title: '我的报名', icon: 'Tickets' },
-      { path: '/recommend', title: '智能推荐', icon: 'MagicStick' },
+      { path: '/recommend', title: '智能推荐', icon: 'MagicStick', organizerOnly: true },
     ],
   },
   {
@@ -35,7 +34,6 @@ export const NAV_SECTIONS = [
     items: [
       { path: '/activities', title: '我的活动', icon: 'List' },
       { path: '/activities/create', title: '发布活动', icon: 'Plus' },
-      { path: '/checkin', title: '签到管理', icon: 'Checked' },
       { path: '/usage-confirm', title: '使用确认', icon: 'CircleCheck' },
     ],
   },

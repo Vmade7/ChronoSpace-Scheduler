@@ -42,10 +42,6 @@ export const deleteBundleTemplate = (id) => request.delete(`/bundles/templates/$
 export const getActivities = (params) => request.get('/activities/', { params })
 export const getPublicActivities = (params) => request.get('/activities/public/', { params })
 export const getActivity = (id) => request.get(`/activities/${id}/`)
-export const registerActivity = (id) => request.post(`/activities/${id}/register/`)
-export const cancelRegistration = (id) => request.post(`/activities/${id}/cancel-registration/`)
-export const getMyRegistrations = (params) => request.get('/activities/my_registrations/', { params })
-export const getActivityRegistrations = (id) => request.get(`/activities/${id}/registrations/`)
 export const unlockActivity = (id) => request.post(`/activities/${id}/unlock/`)
 export const createActivity = (data) => request.post('/activities/', data)
 export const updateActivity = (id, data) => request.put(`/activities/${id}/`, data)
@@ -74,9 +70,7 @@ export const returnEquipment = (id) => request.post(`/activities-equipment/${id}
 // ============================ 智能推荐 ============================
 export const recommend = (params) => request.get('/recommend/', { params })
 
-// ============================ 签到 / 使用确认 / 诚信度 ============================
-export const checkin = (data) => request.post('/checkin/', data)
-export const getCheckinRecords = (params) => request.get('/checkin-records/', { params })
+// ============================ 使用确认 / 诚信度 ============================
 export const confirmUsage = (data) => request.post('/usage/confirm/', data)
 export const noShowUsage = (data) => request.post('/usage/no-show/', data)
 export const getUsageLogs = (params) => request.get('/usage-logs/', { params })
@@ -86,12 +80,14 @@ export const getBlacklist = () => request.get('/integrity/blacklist/')
 
 // ============================ 统计 / 导出 ============================
 export const getDashboard = () => request.get('/stats/dashboard/')
-export const getVenueUsageStats = () => request.get('/stats/venue-usage/')
-export const getEquipmentUsageStats = () => request.get('/stats/equipment-usage/')
-export const getPeakHoursStats = () => request.get('/stats/peak-hours/')
-export const getDeptSummary = () => request.get('/stats/dept-summary/')
+export const getVenueUsageStats = (params) => request.get('/stats/venue-usage/', { params })
+export const getEquipmentUsageStats = (params) => request.get('/stats/equipment-usage/', { params })
+export const getPeakHoursStats = (params) => request.get('/stats/peak-hours/', { params })
+export const getDeptSummary = (params) => request.get('/stats/dept-summary/', { params })
+export const getGovernanceStats = (params) => request.get('/stats/governance/', { params })
 export const getMyStats = () => request.get('/stats/my-summary/')
 export const exportActivities = () => request.get('/export/activities/', { responseType: 'blob' })
+export const exportConflicts = () => request.get('/export/conflicts/', { responseType: 'blob' })
 
 // ============================ 审计日志 ============================
 export const getAuditLogs = (params) => request.get('/audit/', { params })

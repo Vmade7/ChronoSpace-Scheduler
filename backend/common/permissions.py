@@ -1,6 +1,6 @@
 """细粒度权限控制。
 
-- 普通用户：查看/发布/编辑自己的活动、使用推荐、签到、查看个人统计。
+- 普通用户：查看/发布/编辑自己的活动、使用推荐、查看个人统计。
 - 管理员：审批活动、查看所有活动、资源/用户/审计/统计/系统配置管理。
 """
 from rest_framework.permissions import BasePermission, SAFE_METHODS

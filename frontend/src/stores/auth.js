@@ -42,7 +42,7 @@ export const useAuthStore = defineStore('auth', {
 
     can(permission) {
       if (this.isAdmin) return true
-      if (['activity.create', 'activity.manage', 'registration.manage'].includes(permission)) {
+      if (['activity.create', 'activity.manage'].includes(permission)) {
         return this.isOrganizer
       }
       return true

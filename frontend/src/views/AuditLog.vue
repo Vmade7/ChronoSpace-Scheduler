@@ -42,7 +42,7 @@ const rows = ref([])
 const total = ref(0)
 const loading = ref(false)
 const query = reactive({ search: '', operation: '', target_type: '', page: 1, page_size: 10 })
-const opMap = { CREATE: '新增', UPDATE: '修改', DELETE: '删除', APPROVE: '审批通过', REJECT: '审批驳回', CANCEL: '取消', CHECKIN: '签到' }
+const opMap = { CREATE: '新增', UPDATE: '修改', DELETE: '删除', APPROVE: '审批通过', REJECT: '审批驳回', CANCEL: '取消' }
 const targetMap = { ACTIVITY: '活动', VENUE: '场地', EQUIPMENT: '设备', USER: '用户' }
 
 async function load() {

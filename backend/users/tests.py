@@ -1,9 +1,7 @@
-from datetime import date, time
-
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from activities.models import Activity, ActivityRegistration
+from activities.models import Activity
 from resources.models import Venue
 from users.models import OrganizerGrant, PersonLedger, User
 
@@ -93,49 +91,3 @@ class RoleAndRegistrationTests(TestCase):
             f'/api/activities/{activity_id}/', {'name': '撤销后改名'}, format='json')
         self.assertIn(response.status_code, (400, 403))
         self.assertEqual(Activity.objects.get(id=activity_id).name, '角色测试活动')
-
-    def test_capacity_and_cancel_registration(self):
-        admin_client = APIClient()
-        admin_client.force_authenticate(self.admin)
-        activity = Activity.objects.create(
-            name='限额活动', type=Activity.TYPE_LECTURE, venue=self.venue,
-            date=date(2026, 12, 20), start_time=time(14, 0), end_time=time(16, 0),
-            attendees=1, organizer=self.admin, status=Activity.STATUS_APPROVED,
-        )
-        first = APIClient()
-        first.force_authenticate(self.student)
-        response = first.post(f'/api/activities/{activity.id}/register/')
-        self.assertEqual(response.status_code, 201)
-
-        second = APIClient()
-        second.force_authenticate(self.teacher)
-        response = second.post(f'/api/activities/{activity.id}/register/')
-        self.assertEqual(response.status_code, 400)
-        self.assertIn('已满', response.json()['message'])
-
-        response = first.post(f'/api/activities/{activity.id}/cancel-registration/')
-        self.assertEqual(response.status_code, 200)
-        response = second.post(f'/api/activities/{activity.id}/register/')
-        self.assertEqual(response.status_code, 201)
-
-    def test_check_in_requires_registration(self):
-        activity = Activity.objects.create(
-            name='签到活动', type=Activity.TYPE_LECTURE, venue=self.venue,
-            date=date(2026, 12, 20), start_time=time(14, 0), end_time=time(16, 0),
-            attendees=10, organizer=self.admin, status=Activity.STATUS_APPROVED,
-        )
-        student_client = APIClient()
-        student_client.force_authenticate(self.student)
-        response = student_client.post('/api/checkin/', {
-            'activity_id': activity.id, 'status': 'on-time',
-        }, format='json')
-        self.assertEqual(response.status_code, 400)
-
-        ActivityRegistration.objects.create(
-            activity=activity, user=self.student,
-            status=ActivityRegistration.STATUS_REGISTERED,
-        )
-        response = student_client.post('/api/checkin/', {
-            'activity_id': activity.id, 'status': 'on-time',
-        }, format='json')
-        self.assertEqual(response.status_code, 201)

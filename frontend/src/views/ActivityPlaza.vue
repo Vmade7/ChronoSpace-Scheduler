@@ -3,7 +3,7 @@
     <div class="page-header">
       <div>
         <div class="page-title">活动广场</div>
-        <div class="page-subtitle">浏览已通过的活动，报名后可在“我的报名”中取消或签到</div>
+        <div class="page-subtitle">浏览已通过、进行中的活动</div>
       </div>
     </div>
 
@@ -15,7 +15,7 @@
       <el-button @click="reload"><el-icon><Search /></el-icon> 查询</el-button>
     </div>
 
-    <el-empty v-if="!loading && rows.length === 0" description="暂无可报名活动" />
+    <el-empty v-if="!loading && rows.length === 0" description="暂无可浏览活动" />
     <el-row :gutter="16" v-loading="loading">
       <el-col :xs="24" :sm="12" :md="8" v-for="a in rows" :key="a.id">
         <el-card class="activity-card" shadow="hover">
@@ -27,20 +27,10 @@
           <div class="meta">
             <div><el-icon><Location /></el-icon> {{ a.venue_name || '未指定场地' }}</div>
             <div><el-icon><Calendar /></el-icon> {{ a.date }} {{ a.start_time }} - {{ a.end_time }}</div>
-            <div><el-icon><User /></el-icon> {{ a.registration_count }} / {{ a.attendees || '不限' }} 人</div>
+            <div><el-icon><User /></el-icon> {{ a.attendees || '不限' }} 人</div>
           </div>
           <div class="card-actions">
             <el-button size="small" @click="$router.push(`/activities/${a.id}`)">详情</el-button>
-            <el-button
-              v-if="!a.is_registered"
-              size="small"
-              type="primary"
-              :disabled="isFull(a) || a.status !== 'APPROVED'"
-              @click="onRegister(a)"
-            >
-              {{ isFull(a) ? '已满' : '报名' }}
-            </el-button>
-            <el-button v-else size="small" type="warning" plain @click="onCancel(a)">取消报名</el-button>
           </div>
         </el-card>
       </el-col>
@@ -55,7 +45,6 @@
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import * as api from '../api'
 
 const rows = ref([])
@@ -68,10 +57,7 @@ const typeMap = {
 }
 
 function statusText(s) {
-  return { APPROVED: '报名中', IN_PROGRESS: '进行中', ENDED: '已结束' }[s] || s
-}
-function isFull(a) {
-  return !!a.attendees && a.registration_count >= a.attendees
+  return { APPROVED: '已通过', IN_PROGRESS: '进行中', ENDED: '已结束' }[s] || s
 }
 
 async function load() {
@@ -88,26 +74,6 @@ async function load() {
   }
 }
 function reload() { query.page = 1; load() }
-
-async function onRegister(a) {
-  try {
-    await api.registerActivity(a.id)
-    ElMessage.success('报名成功')
-    load()
-  } catch (e) {
-    // 错误已由拦截器提示
-  }
-}
-async function onCancel(a) {
-  try {
-    await ElMessageBox.confirm(`确认取消报名「${a.name}」？`, '提示', { type: 'warning' })
-  } catch {
-    return
-  }
-  await api.cancelRegistration(a.id)
-  ElMessage.success('已取消报名')
-  load()
-}
 
 onMounted(load)
 </script>
