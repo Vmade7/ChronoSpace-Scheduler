@@ -73,7 +73,7 @@ const auth = useAuthStore()
 const isAdmin = computed(() => auth.isAdmin)
 
 const stats = ref({
-  ongoing_count: 0, pending_count: 0, venue_usage_rate: 0, my_integrity: 100,
+  ongoing_count: 0, approved_count: 0, pending_count: 0, venue_usage_rate: 0, my_integrity: 100,
   total_activities: 0, total_venues: 0, total_equipment: 0, recent_activities: [],
   today_activity_count: 0,
 })
@@ -84,7 +84,7 @@ let chart = null
 const cards = computed(() => {
   if (isAdmin.value) {
     return [
-      { label: '进行中活动', value: stats.value.ongoing_count, icon: 'VideoPlay', color: '#ffa500' },
+      { label: '已通过活动', value: stats.value.approved_count, icon: 'CircleCheck', color: '#ffa500' },
       { label: '待审批活动', value: stats.value.pending_count, icon: 'Clock', color: '#e6a23c' },
       { label: '场地时间利用率', value: stats.value.venue_usage_rate + '%', icon: 'School', color: '#67c23a' },
       { label: '我的诚信分', value: stats.value.my_integrity, icon: 'Star', color: '#f56c6c' },
@@ -92,7 +92,7 @@ const cards = computed(() => {
   }
   return [
     { label: '今日活动', value: stats.value.today_activity_count, icon: 'Calendar', color: '#ffa500' },
-    { label: '进行中活动', value: stats.value.ongoing_count, icon: 'VideoPlay', color: '#e6a23c' },
+    { label: '已通过活动', value: stats.value.approved_count, icon: 'CircleCheck', color: '#e6a23c' },
     { label: '我的诚信分', value: stats.value.my_integrity, icon: 'Star', color: '#67c23a' },
   ]
 })

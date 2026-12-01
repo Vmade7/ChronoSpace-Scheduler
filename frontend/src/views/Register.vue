@@ -21,11 +21,11 @@
         <el-form-item label="确认密码" prop="password2">
           <el-input v-model="form.password2" type="password" show-password placeholder="再次输入密码" />
         </el-form-item>
-        <el-form-item label="手机号" prop="phone">
-          <el-input v-model="form.phone" placeholder="用于找回密码" />
+        <el-form-item label="邮箱" prop="email">
+          <el-input v-model="form.email" placeholder="用于接收激活链接，注册后必须验证" />
         </el-form-item>
-        <el-form-item label="邮箱">
-          <el-input v-model="form.email" placeholder="选填" />
+        <el-form-item label="手机号" prop="phone">
+          <el-input v-model="form.phone" placeholder="选填，用于联系" />
         </el-form-item>
         <el-form-item label="学院/部门">
           <el-input v-model="form.department" placeholder="选填" />
@@ -64,7 +64,10 @@ const rules = {
     { required: true, message: '请再次输入密码', trigger: 'blur' },
     { validator: (r, v, cb) => v === form.password ? cb() : cb(new Error('两次密码不一致')), trigger: 'blur' },
   ],
-  phone: [{ required: true, message: '请输入手机号（用于找回密码）', trigger: 'blur' }],
+  email: [
+    { required: true, message: '请输入邮箱', trigger: 'blur' },
+    { type: 'email', message: '邮箱格式不正确', trigger: 'blur' },
+  ],
 }
 
 async function onSubmit() {
@@ -72,8 +75,8 @@ async function onSubmit() {
   loading.value = true
   try {
     await auth.register(form)
-    ElMessage.success('注册成功，请登录')
-    router.push('/login')
+    ElMessage.success('注册成功，激活邮件已发送，请查收邮箱后登录')
+    router.push({ path: '/login', query: { registered: '1', email: form.email } })
   } catch (e) {
     // 错误已由拦截器提示
   } finally {

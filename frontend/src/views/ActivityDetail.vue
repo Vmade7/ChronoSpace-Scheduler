@@ -31,38 +31,10 @@
             <template v-if="isAdmin">
               <el-button v-if="activity.status === 'PENDING'" type="primary" @click="doAction('approve')">通过</el-button>
               <el-button v-if="activity.status === 'PENDING'" type="danger" plain @click="doAction('reject')">驳回</el-button>
-              <el-button v-if="activity.status === 'APPROVED'" type="primary" @click="doAction('start')">开始活动</el-button>
-              <el-button v-if="activity.status === 'IN_PROGRESS'" type="success" @click="doAction('end')">结束活动</el-button>
             </template>
-
-            <el-button :type="liked ? 'danger' : 'default'" @click="onLike">
-              <el-icon><Star /></el-icon> 点赞 ({{ likeCount }})
-            </el-button>
-            <el-button :type="favorited ? 'warning' : 'default'" @click="onFavorite">
-              <el-icon><Collection /></el-icon> 收藏
-            </el-button>
           </div>
         </el-card>
 
-        <!-- 评论 -->
-        <el-card shadow="never" class="mb">
-          <template #header>评论 ({{ comments.length }})</template>
-          <div class="comment-input">
-            <el-input v-model="commentText" type="textarea" :rows="2" placeholder="写下你的评论..." />
-            <el-button type="primary" style="margin-top: 8px" @click="onComment">发表评论</el-button>
-          </div>
-          <div v-for="c in comments" :key="c.id" class="comment-item">
-            <el-avatar :size="28" :src="c.user_avatar">{{ (c.user_name || c.user_username).charAt(0) }}</el-avatar>
-            <div class="comment-body">
-              <div class="comment-meta">
-                <span class="comment-user">{{ c.user_name || c.user_username }}</span>
-                <span class="comment-time">{{ c.created_at }}</span>
-                <el-button v-if="c.user === auth.user?.id" link type="danger" size="small" @click="onDeleteComment(c)">删除</el-button>
-              </div>
-              <div class="comment-content">{{ c.content }}</div>
-            </div>
-          </div>
-        </el-card>
       </el-col>
 
       <el-col :span="8">
@@ -118,13 +90,8 @@ const isAdmin = computed(() => auth.isAdmin)
 
 const activity = ref(null)
 const stateLog = ref([])
-const comments = ref([])
 const activityEquipment = ref([])
 const equipmentList = ref([])
-const likeCount = ref(0)
-const liked = ref(false)
-const favorited = ref(false)
-const commentText = ref('')
 const bindEquipId = ref(null)
 const bindQuantity = ref(1)
 
@@ -147,26 +114,14 @@ const renderedDesc = computed(() => marked.parse(activity.value?.description || 
 
 async function load() {
   const id = route.params.id
-  const [act, log, commentData, aeData] = await Promise.all([
+  const [act, log, aeData] = await Promise.all([
     api.getActivity(id),
     api.getStateLog(id),
-    api.getComments({ activity: id }),
     api.getActivityEquipment({ activity: id }),
   ])
   activity.value = act
   stateLog.value = log
-  comments.value = commentData.results || commentData
   activityEquipment.value = aeData.results || aeData
-
-  try {
-    const likes = await api.getLikes({ activity: id })
-    likeCount.value = likes.count
-    liked.value = (likes.results || []).some(l => l.user === auth.user?.id)
-  } catch (e) { /* ignore */ }
-  try {
-    const favs = await api.getFavorites({ activity: id })
-    favorited.value = (favs.results || []).some(f => f.user === auth.user?.id)
-  } catch (e) { /* ignore */ }
 
   if (isAdmin.value) {
     const eq = await api.getEquipment({ page_size: 100 })
@@ -194,31 +149,10 @@ async function doAction(action) {
     }
   } else if (action === 'withdraw') await api.withdrawActivity(activity.value.id)
   else if (action === 'cancel') await api.cancelActivity(activity.value.id)
-  else if (action === 'start') await api.startActivity(activity.value.id)
-  else if (action === 'end') await api.endActivity(activity.value.id)
   ElMessage.success('操作成功')
   load()
 }
 
-async function onLike() {
-  await api.toggleLike(activity.value.id)
-  load()
-}
-async function onFavorite() {
-  await api.toggleFavorite(activity.value.id)
-  load()
-}
-async function onComment() {
-  if (!commentText.value.trim()) return ElMessage.warning('评论内容不能为空')
-  await api.createComment({ activity: activity.value.id, content: commentText.value })
-  commentText.value = ''
-  ElMessage.success('评论成功')
-  load()
-}
-async function onDeleteComment(c) {
-  await api.deleteComment(c.id)
-  load()
-}
 async function onBind() {
   if (!bindEquipId.value) return ElMessage.warning('请选择设备')
   await api.bindEquipment({ activity: activity.value.id, equipment: bindEquipId.value, quantity: bindQuantity.value })
@@ -247,13 +181,6 @@ onMounted(load)
 .detail-cover { width: 100%; max-height: 260px; object-fit: cover; border-radius: 6px; margin-bottom: 12px; }
 .markdown-body { line-height: 1.7; color: #606266; }
 .action-bar { margin-top: 16px; display: flex; gap: 8px; flex-wrap: wrap; }
-.comment-input { margin-bottom: 16px; }
-.comment-item { display: flex; gap: 10px; padding: 12px 0; border-bottom: 1px solid #f0f0f0; }
-.comment-body { flex: 1; }
-.comment-meta { display: flex; align-items: center; gap: 8px; }
-.comment-user { font-weight: 600; font-size: 13px; }
-.comment-time { font-size: 12px; color: #909399; }
-.comment-content { margin-top: 4px; font-size: 14px; }
 .remark { font-size: 12px; color: #909399; }
 .empty { color: #909399; font-size: 13px; }
 .equip-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f0f0f0; }

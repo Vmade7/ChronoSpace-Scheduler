@@ -1,6 +1,8 @@
 import csv
+import hashlib
 import io
 
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import status, viewsets
@@ -15,11 +17,12 @@ from activities.models import Activity
 from audit.services import log as audit_log
 from common.permissions import IsAdminUser
 from notifications.models import Notification, notify
-from users.models import OrganizerGrant, PersonLedger, User
+from users.emails import send_security_email
+from users.models import EmailToken, OrganizerGrant, PersonLedger, User
 from users.serializers import (
     UserSerializer, PersonLedgerSerializer, RegisterSerializer, ProfileSerializer,
-    ChangePasswordSerializer, ResetPasswordSerializer, AdminResetPasswordSerializer,
-    OrganizerGrantActionSerializer,
+    ChangePasswordSerializer, PasswordResetRequestSerializer, PasswordResetConfirmSerializer,
+    AdminResetPasswordSerializer, OrganizerGrantActionSerializer,
 )
 
 
@@ -34,15 +37,33 @@ def _issue_token(user):
 
 
 class RegisterView(APIView):
-    """注册：POST /api/users/register/"""
+    """注册：创建账号并发送邮箱激活链接。"""
     permission_classes = [AllowAny]
     authentication_classes = []
 
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        user = serializer.save()
-        return Response({'user': UserSerializer(user).data}, status=status.HTTP_201_CREATED)
+        try:
+            with transaction.atomic():
+                user = serializer.save()
+                raw_token = EmailToken.issue(user, EmailToken.TYPE_ACTIVATION)
+                send_security_email(
+                    '激活 ChronoSpace 校园资源调度账号',
+                    '你正在注册 ChronoSpace 校园资源调度平台账号，请点击下面的按钮完成邮箱验证。',
+                    '激活账号',
+                    f'{settings.FRONTEND_BASE_URL}/verify-email?token={raw_token}',
+                    user.email,
+                )
+        except Exception:
+            return Response(
+                {'detail': '激活邮件发送失败，请稍后重试或检查邮件配置'},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        return Response(
+            {'detail': '验证邮件已发送，请登录邮箱完成激活', 'email': user.email},
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class LoginView(APIView):
@@ -58,6 +79,11 @@ class LoginView(APIView):
             return Response({'detail': '用户名或密码错误'}, status=status.HTTP_400_BAD_REQUEST)
         if not user.is_active:
             return Response({'detail': '账号已被禁用'}, status=status.HTTP_400_BAD_REQUEST)
+        if not user.is_email_verified:
+            return Response(
+                {'detail': '请先完成邮箱验证后再登录', 'code': 'EMAIL_NOT_VERIFIED', 'email': user.email},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         return Response(_issue_token(user))
 
 
@@ -84,24 +110,102 @@ class ChangePasswordView(APIView):
         return Response({'message': '密码修改成功'})
 
 
-class ResetPasswordView(APIView):
-    """找回密码：POST /api/users/reset-password/
+class VerifyEmailView(APIView):
+    """邮箱激活：GET/POST /api/users/verify-email/<token>/"""
+    permission_classes = [AllowAny]
+    authentication_classes = []
 
-    简化流程：用 用户名 + 注册手机号 做身份校验，通过后重置密码。
-    """
+    def _verify(self, request, token):
+        token_hash = hashlib.sha256(token.encode()).hexdigest()
+        token_obj = EmailToken.objects.filter(
+            token_type=EmailToken.TYPE_ACTIVATION,
+            token_hash=token_hash,
+            used_at__isnull=True,
+        ).select_related('user').first()
+        if not token_obj or not token_obj.consume(token):
+            return Response({'detail': '激活链接无效或已过期'}, status=status.HTTP_400_BAD_REQUEST)
+        user = token_obj.user
+        user.is_email_verified = True
+        user.email_verified_at = timezone.now()
+        user.save(update_fields=['is_email_verified', 'email_verified_at'])
+        return Response({'detail': '邮箱已激活，请登录'})
+
+    def get(self, request, token):
+        return self._verify(request, token)
+
+    def post(self, request, token):
+        return self._verify(request, token)
+
+
+class ResendVerificationView(APIView):
+    """重新发送激活邮件：POST /api/users/resend-verification/"""
     permission_classes = [AllowAny]
     authentication_classes = []
 
     def post(self, request):
-        serializer = ResetPasswordSerializer(data=request.data)
+        email = str(request.data.get('email', '')).strip().lower()
+        user = User.objects.filter(email__iexact=email, is_email_verified=False).first()
+        if user:
+            try:
+                raw_token = EmailToken.issue(user, EmailToken.TYPE_ACTIVATION)
+                send_security_email(
+                    '激活 ChronoSpace 校园资源调度账号',
+                    '请点击下面的按钮完成邮箱验证。',
+                    '激活账号',
+                    f'{settings.FRONTEND_BASE_URL}/verify-email?token={raw_token}',
+                    user.email,
+                )
+            except Exception:
+                return Response({'detail': '邮件发送失败，请稍后重试'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        return Response({'detail': '如果该邮箱尚未激活，验证邮件已发送'})
+
+
+class PasswordResetRequestView(APIView):
+    """申请重置密码：POST /api/users/password-reset/ {email}"""
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        serializer = PasswordResetRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        data = serializer.validated_data
-        user = User.objects.filter(username=data['username'], phone=data['phone']).first()
-        if user is None:
-            return Response({'detail': '用户名与手机号不匹配'}, status=status.HTTP_400_BAD_REQUEST)
-        user.set_password(data['new_password'])
-        user.save()
-        return Response({'message': '密码重置成功，请使用新密码登录'})
+        email = serializer.validated_data['email'].lower()
+        user = User.objects.filter(email__iexact=email, is_active=True).first()
+        if user:
+            try:
+                raw_token = EmailToken.issue(user, EmailToken.TYPE_PASSWORD_RESET)
+                send_security_email(
+                    '重置 ChronoSpace 账号密码',
+                    '我们收到了你的密码重置申请，请点击下面的按钮设置新密码。',
+                    '设置新密码',
+                    f'{settings.FRONTEND_BASE_URL}/reset-password?token={raw_token}',
+                    user.email,
+                )
+            except Exception:
+                return Response({'detail': '重置邮件发送失败，请稍后重试'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        return Response({'detail': '如果该邮箱已注册，重置邮件已发送'})
+
+
+class PasswordResetConfirmView(APIView):
+    """确认重置密码：POST /api/users/password-reset/<token>/ {password}"""
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request, token):
+        serializer = PasswordResetConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        password = serializer.validated_data['password']
+        token_hash = hashlib.sha256(token.encode()).hexdigest()
+        token_obj = EmailToken.objects.filter(
+            token_type=EmailToken.TYPE_PASSWORD_RESET,
+            token_hash=token_hash,
+            used_at__isnull=True,
+        ).select_related('user').first()
+        if not token_obj or not token_obj.consume(token):
+            return Response({'detail': '重置链接无效或已过期'}, status=status.HTTP_400_BAD_REQUEST)
+        user = token_obj.user
+        user.set_password(password)
+        user.save(update_fields=['password'])
+        return Response({'detail': '密码已重置，请使用新密码登录'})
 
 
 class ProfileView(APIView):

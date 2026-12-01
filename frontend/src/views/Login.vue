@@ -3,7 +3,7 @@
     <div class="login-card">
       <div class="login-title">
         <h2>校园活动智能管理与资源调度平台</h2>
-        <p>Web 开发技术课程大作业</p>
+        <p>校园资源调度平台 · 常州工学院</p>
       </div>
       <el-form ref="formRef" :model="form" :rules="rules" size="large" @keyup.enter="onSubmit">
         <el-form-item prop="username">
@@ -21,21 +21,25 @@
         <el-divider direction="vertical" />
         <el-link type="info" @click="resetVisible = true">忘记密码</el-link>
       </div>
+      <el-alert v-if="route.query.registered" type="success" :closable="false" show-icon class="tip">
+        注册成功，激活邮件已发送，请先查收邮箱完成验证。
+      </el-alert>
       <el-alert type="info" :closable="false" class="tip">
-        测试账号：管理员 admin / admin123 · 普通用户 student / student123
+        测试账号：admin/admin123（管理员）· student/student123（学生）· teacher/teacher123（教师）
       </el-alert>
     </div>
 
-    <!-- 找回密码弹窗 -->
-    <el-dialog v-model="resetVisible" title="找回密码" width="420px">
+    <!-- 找回密码：发送邮箱重置链接 -->
+    <el-dialog v-model="resetVisible" title="通过邮箱重置密码" width="440px">
+      <el-alert type="info" :closable="false" show-icon style="margin-bottom: 14px">
+        输入注册邮箱，我们会发送一封 30 分钟内有效、只能使用一次的重置链接。
+      </el-alert>
       <el-form ref="resetRef" :model="resetForm" :rules="resetRules" label-width="80px">
-        <el-form-item label="用户名" prop="username"><el-input v-model="resetForm.username" /></el-form-item>
-        <el-form-item label="手机号" prop="phone"><el-input v-model="resetForm.phone" placeholder="注册时填写的手机号" /></el-form-item>
-        <el-form-item label="新密码" prop="new_password"><el-input v-model="resetForm.new_password" type="password" show-password /></el-form-item>
+        <el-form-item label="邮箱" prop="email"><el-input v-model="resetForm.email" placeholder="注册时使用的邮箱" /></el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="resetVisible = false">取消</el-button>
-        <el-button type="primary" @click="onReset">重置密码</el-button>
+        <el-button type="primary" :loading="resetLoading" @click="onReset">发送重置链接</el-button>
       </template>
     </el-dialog>
   </div>
@@ -62,20 +66,27 @@ const rules = {
 }
 
 const resetVisible = ref(false)
+const resetLoading = ref(false)
 const resetRef = ref()
-const resetForm = reactive({ username: '', phone: '', new_password: '' })
+const resetForm = reactive({ email: '' })
 const resetRules = {
-  username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
-  phone: [{ required: true, message: '请输入手机号', trigger: 'blur' }],
-  new_password: [{ required: true, min: 6, message: '新密码至少6位', trigger: 'blur' }],
+  email: [
+    { required: true, message: '请输入注册邮箱', trigger: 'blur' },
+    { type: 'email', message: '邮箱格式不正确', trigger: 'blur' },
+  ],
 }
 
 async function onReset() {
   await resetRef.value.validate()
-  await api.resetPassword({ ...resetForm })
-  ElMessage.success('密码重置成功，请使用新密码登录')
-  resetVisible.value = false
-  Object.assign(resetForm, { username: '', phone: '', new_password: '' })
+  resetLoading.value = true
+  try {
+    await api.requestPasswordReset(resetForm.email.trim())
+    ElMessage.success('如果该邮箱已注册，重置邮件已发送，请查收')
+    resetVisible.value = false
+    resetForm.email = ''
+  } finally {
+    resetLoading.value = false
+  }
 }
 
 async function onSubmit() {

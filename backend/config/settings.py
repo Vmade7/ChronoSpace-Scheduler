@@ -41,7 +41,6 @@ INSTALLED_APPS = [
     'integrity',       # 使用确认 / 诚信度
     'stats',           # 统计报表 + Excel 导出
     'audit',           # 审计日志
-    'social',          # 评论 / 点赞 / 收藏
     'notifications',   # 消息通知
 ]
 
@@ -164,3 +163,20 @@ CORS_ALLOW_ALL_ORIGINS = True   # 开发阶段放开，生产按需收紧
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
 CORS_ALLOW_HEADERS = ['*']
+
+# ============================ 邮件 / 邮箱验证 ============================
+# 开发默认打印到控制台；配置真实 SMTP 时设置 EMAIL_BACKEND=smtp 对应后端
+EMAIL_BACKEND = os.environ.get(
+    'EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend'
+)
+EMAIL_HOST = os.environ.get('EMAIL_HOST', '')
+EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
+EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
+EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'True').lower() == 'true'
+EMAIL_USE_SSL = os.environ.get('EMAIL_USE_SSL', 'False').lower() == 'true'
+EMAIL_TIMEOUT = int(os.environ.get('EMAIL_TIMEOUT', '15'))
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'no-reply@czust.edu.cn')
+FRONTEND_BASE_URL = os.environ.get('FRONTEND_BASE_URL', 'http://localhost:5173')
+# 留空表示不限制邮箱域名；如需校内邮箱，设置 SCHOOL_EMAIL_DOMAIN=czust.edu.cn
+SCHOOL_EMAIL_DOMAIN = os.environ.get('SCHOOL_EMAIL_DOMAIN', '')

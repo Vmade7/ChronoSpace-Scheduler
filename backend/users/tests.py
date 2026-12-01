@@ -1,4 +1,7 @@
-from django.test import TestCase
+import re
+
+from django.core import mail
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from activities.models import Activity
@@ -40,7 +43,7 @@ class RoleAndRegistrationTests(TestCase):
     def test_registration_inherits_role_and_requires_ledger(self):
         response = APIClient().post('/api/users/register/', {
             'username': 'S200', 'name': '新同学', 'password': 'pass1234',
-            'password2': 'pass1234', 'phone': '13900000000',
+            'password2': 'pass1234', 'phone': '13900000000', 'email': 'S200@czust.edu.cn',
         }, format='json')
         self.assertEqual(response.status_code, 400)  # 不在台账
 
@@ -49,7 +52,7 @@ class RoleAndRegistrationTests(TestCase):
         )
         response = APIClient().post('/api/users/register/', {
             'username': 'S200', 'name': '新同学', 'password': 'pass1234',
-            'password2': 'pass1234', 'phone': '13900000000',
+            'password2': 'pass1234', 'phone': '13900000000', 'email': 'S200@czust.edu.cn',
         }, format='json')
         self.assertEqual(response.status_code, 201)
         user = User.objects.get(username='S200')

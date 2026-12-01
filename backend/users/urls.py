@@ -4,7 +4,8 @@ from rest_framework_simplejwt.views import TokenRefreshView
 
 from users.views import (
     RegisterView, LoginView, LogoutView, ChangePasswordView,
-    ResetPasswordView, ProfileView, UserViewSet, LedgerViewSet, LedgerImportView,
+    VerifyEmailView, ResendVerificationView, PasswordResetRequestView, PasswordResetConfirmView,
+    ProfileView, UserViewSet, LedgerViewSet, LedgerImportView,
 )
 
 router = DefaultRouter()
@@ -17,7 +18,10 @@ urlpatterns = [
     path('logout/', LogoutView.as_view(), name='logout'),
     path('token/refresh/', TokenRefreshView.as_view(), name='token-refresh'),
     path('change-password/', ChangePasswordView.as_view(), name='change-password'),
-    path('reset-password/', ResetPasswordView.as_view(), name='reset-password'),
+    path('verify-email/<str:token>/', VerifyEmailView.as_view(), name='verify-email'),
+    path('resend-verification/', ResendVerificationView.as_view(), name='resend-verification'),
+    path('password-reset/', PasswordResetRequestView.as_view(), name='password-reset'),
+    path('password-reset/<str:token>/', PasswordResetConfirmView.as_view(), name='password-reset-confirm'),
     path('profile/', ProfileView.as_view(), name='profile'),
     path('ledger/import/', LedgerImportView.as_view(), name='ledger-import'),
     path('', include(router.urls)),

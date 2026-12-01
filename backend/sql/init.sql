@@ -38,6 +38,8 @@ CREATE TABLE IF NOT EXISTS users (
     department    VARCHAR(100) NOT NULL DEFAULT '',
     avatar        VARCHAR(100) NULL,
     ledger_id     BIGINT       NULL UNIQUE,
+    is_email_verified TINYINT(1) NOT NULL DEFAULT 1,
+    email_verified_at DATETIME(6) NULL,
     created_at    DATETIME(6)  NOT NULL,
     updated_at    DATETIME(6)  NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -272,54 +274,27 @@ CREATE TABLE IF NOT EXISTS conflict_resolution_logs (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ---------------------------------------------------------------------
--- 13. comments（评论表 —— 加分项）
+-- 16. email_tokens（邮箱激活 / 重置密码一次性 Token）
 -- ---------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS comments (
+CREATE TABLE IF NOT EXISTS email_tokens (
     id          BIGINT AUTO_INCREMENT PRIMARY KEY,
-    activity_id BIGINT      NOT NULL,
-    user_id     BIGINT      NOT NULL,
-    content     LONGTEXT    NOT NULL,
-    created_at  DATETIME(6) NOT NULL,
-    updated_at  DATETIME(6) NOT NULL,
-    CONSTRAINT fk_comment_activity FOREIGN KEY (activity_id) REFERENCES activities(id) ON DELETE CASCADE,
-    CONSTRAINT fk_comment_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    user_id     BIGINT       NOT NULL,
+    token_hash  VARCHAR(64)  NOT NULL UNIQUE,
+    token_type  VARCHAR(20)  NOT NULL COMMENT 'activation/password_reset',
+    expires_at  DATETIME(6)  NOT NULL,
+    used_at     DATETIME(6)  NULL,
+    created_at  DATETIME(6)  NOT NULL,
+    CONSTRAINT fk_email_token_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE INDEX idx_email_token_hash ON email_tokens (token_hash);
 
 -- ---------------------------------------------------------------------
--- 14. likes（点赞表 —— 加分项）
--- ---------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS likes (
-    id          BIGINT AUTO_INCREMENT PRIMARY KEY,
-    activity_id BIGINT      NOT NULL,
-    user_id     BIGINT      NOT NULL,
-    created_at  DATETIME(6) NOT NULL,
-    updated_at  DATETIME(6) NOT NULL,
-    CONSTRAINT fk_like_activity FOREIGN KEY (activity_id) REFERENCES activities(id) ON DELETE CASCADE,
-    CONSTRAINT fk_like_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-    CONSTRAINT unique_like UNIQUE (activity_id, user_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
--- ---------------------------------------------------------------------
--- 15. favorites（收藏表 —— 加分项）
--- ---------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS favorites (
-    id          BIGINT AUTO_INCREMENT PRIMARY KEY,
-    activity_id BIGINT      NOT NULL,
-    user_id     BIGINT      NOT NULL,
-    created_at  DATETIME(6) NOT NULL,
-    updated_at  DATETIME(6) NOT NULL,
-    CONSTRAINT fk_fav_activity FOREIGN KEY (activity_id) REFERENCES activities(id) ON DELETE CASCADE,
-    CONSTRAINT fk_fav_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-    CONSTRAINT unique_favorite UNIQUE (activity_id, user_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
--- ---------------------------------------------------------------------
--- 16. notifications（消息通知表 —— 加分项）
+-- 17. notifications（消息通知表 —— 加分项）
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS notifications (
     id         BIGINT AUTO_INCREMENT PRIMARY KEY,
     user_id    BIGINT       NOT NULL,
-    type       VARCHAR(20)  NOT NULL DEFAULT 'SYSTEM' COMMENT 'APPROVAL/COMMENT/LIKE/SYSTEM/AUTHORIZATION',
+    type       VARCHAR(20)  NOT NULL DEFAULT 'SYSTEM' COMMENT 'APPROVAL/SYSTEM/AUTHORIZATION',
     title      VARCHAR(200) NOT NULL,
     content    LONGTEXT     NOT NULL,
     is_read    TINYINT(1)   NOT NULL DEFAULT 0,
@@ -332,11 +307,14 @@ CREATE TABLE IF NOT EXISTS notifications (
 -- 初始数据（示例场地 / 设备）
 -- ---------------------------------------------------------------------
 INSERT INTO venues (name, code, type, capacity, location, has_projector, has_sound, has_ac, has_microphone, status, maintenance_reason, created_at, updated_at) VALUES
-('博学楼101', 'V001', 'CLASSROOM', 60, '博学楼1层', 1, 0, 1, 0, 'AVAILABLE', '', NOW(6), NOW(6)),
-('博学楼201', 'V002', 'CLASSROOM', 80, '博学楼2层', 1, 1, 1, 1, 'AVAILABLE', '', NOW(6), NOW(6)),
-('图书馆报告厅', 'V003', 'AUDITORIUM', 300, '图书馆东侧', 1, 1, 1, 1, 'AVAILABLE', '', NOW(6), NOW(6)),
-('大学生活动中心', 'V004', 'MEETING_ROOM', 120, '活动中心3层', 1, 1, 1, 1, 'AVAILABLE', '', NOW(6), NOW(6)),
-('田径场', 'V005', 'PLAYGROUND', 1000, '东校区', 0, 1, 0, 0, 'AVAILABLE', '', NOW(6), NOW(6));
+('图书馆', 'V001', 'AUDITORIUM', 300, '图书馆', 1, 1, 1, 1, 'AVAILABLE', '', NOW(6), NOW(6)),
+('文化艺术中心', 'V002', 'AUDITORIUM', 500, '文化艺术中心', 1, 1, 1, 1, 'AVAILABLE', '', NOW(6), NOW(6)),
+('体育馆', 'V003', 'PLAYGROUND', 800, '体育馆', 1, 1, 1, 1, 'AVAILABLE', '', NOW(6), NOW(6)),
+('体育场', 'V004', 'PLAYGROUND', 2000, '体育场', 0, 1, 0, 0, 'AVAILABLE', '', NOW(6), NOW(6)),
+('产教楼AB', 'V005', 'CLASSROOM', 120, '产教楼AB', 1, 1, 1, 1, 'AVAILABLE', '', NOW(6), NOW(6)),
+('产教楼CDE', 'V006', 'CLASSROOM', 120, '产教楼CDE', 1, 1, 1, 1, 'AVAILABLE', '', NOW(6), NOW(6)),
+('行政楼', 'V007', 'MEETING_ROOM', 100, '行政楼', 1, 1, 1, 1, 'AVAILABLE', '', NOW(6), NOW(6)),
+('天枢楼', 'V008', 'CLASSROOM', 100, '天枢楼', 1, 1, 1, 1, 'AVAILABLE', '', NOW(6), NOW(6));
 
 INSERT INTO equipment (name, code, type, total_count, available_count, location, status, created_at, updated_at) VALUES
 ('便携投影仪', 'E001', 'PROJECTOR', 10, 10, '设备库房A', 'AVAILABLE', NOW(6), NOW(6)),

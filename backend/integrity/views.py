@@ -30,8 +30,8 @@ class UsageConfirmView(APIView):
             raise PermissionDenied('只能确认自己活动的场地使用')
         if activity.venue_id is None:
             return Response({'detail': '活动未绑定场地，无法确认使用'}, status=status.HTTP_400_BAD_REQUEST)
-        if activity.status not in (Activity.STATUS_IN_PROGRESS, Activity.STATUS_ENDED):
-            return Response({'detail': '活动未开始或未结束，不能确认使用'}, status=status.HTTP_400_BAD_REQUEST)
+        if activity.status not in (Activity.STATUS_APPROVED, Activity.STATUS_IN_PROGRESS, Activity.STATUS_ENDED):
+            return Response({'detail': '活动尚未通过审批，不能确认使用'}, status=status.HTTP_400_BAD_REQUEST)
 
         log, _ = VenueUsageLog.objects.get_or_create(
             activity=activity,
@@ -61,8 +61,8 @@ class UsageNoShowView(APIView):
             raise PermissionDenied('只能标记自己活动的爽约')
         if activity.venue_id is None:
             return Response({'detail': '活动未绑定场地，无法标记爽约'}, status=status.HTTP_400_BAD_REQUEST)
-        if activity.status != Activity.STATUS_ENDED:
-            return Response({'detail': '只有已结束活动可以标记爽约'}, status=status.HTTP_400_BAD_REQUEST)
+        if activity.status not in (Activity.STATUS_APPROVED, Activity.STATUS_ENDED):
+            return Response({'detail': '只有已通过或已结束活动可以标记爽约'}, status=status.HTTP_400_BAD_REQUEST)
 
         log, _ = VenueUsageLog.objects.get_or_create(
             activity=activity,

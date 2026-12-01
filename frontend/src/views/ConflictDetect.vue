@@ -27,7 +27,7 @@
     <el-alert v-if="checked" :type="hasConflict ? 'error' : 'success'" :closable="false" show-icon style="margin-bottom: 16px">
       <template #title>{{ hasConflict ? `检测到 ${conflictDetails.length || conflicts.length} 条冲突` : '该时段无冲突' }}</template>
       <div v-for="(c, i) in conflictDetails" :key="i">
-        [{{ c.severity }}] {{ c.message }}
+        {{ severityText(c.severity) }}：{{ c.message }}
         <span v-if="c.suggestion" class="suggestion">（{{ c.suggestion }}）</span>
       </div>
     </el-alert>
@@ -54,7 +54,7 @@
       </el-table-column>
       <el-table-column label="级别" width="90">
         <template #default="{ row }">
-          <el-tag :type="row.severity === 'ERROR' ? 'danger' : 'warning'" size="small">{{ row.severity }}</el-tag>
+          <el-tag :type="row.severity === 'ERROR' ? 'danger' : 'warning'" size="small">{{ severityText(row.severity) }}</el-tag>
         </template>
       </el-table-column>
       <el-table-column prop="conflict_with_activity_name" label="冲突对象" width="160">
@@ -98,6 +98,7 @@ const conflictTypeMap = {
   ORGANIZER_OVERLAP: '组织者时段冲突',
 }
 function typeLabel(t) { return conflictTypeMap[t] || t || '冲突' }
+function severityText(s) { return { ERROR: '严重冲突', WARNING: '提醒', INFO: '提示' }[s] || '提醒' }
 const resultMap = { PENDING_MANUAL: '待裁决', ALLOWED: '已允许', REJECTED: '已拒绝' }
 function resultLabel(r) { return resultMap[r] || r }
 

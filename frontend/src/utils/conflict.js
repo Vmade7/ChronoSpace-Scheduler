@@ -9,7 +9,7 @@ export async function showConflictError(error) {
   const conflicts = payload?.conflicts || []
   if (!conflicts.length) return false
   const text = conflicts
-    .map((c) => `[${c.severity || 'WARNING'}] ${c.message || c.type || '冲突'}`)
+    .map((c) => `${({ ERROR: '严重冲突', WARNING: '提醒', INFO: '提示' }[c.severity] || '提醒')}：${c.message || c.type || '冲突'}`)
     .join('；')
   await ElMessageBox.alert(text, '存在未裁决冲突', {
     type: 'warning',

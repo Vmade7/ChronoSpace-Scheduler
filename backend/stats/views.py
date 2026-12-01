@@ -38,6 +38,7 @@ class DashboardSummaryView(APIView):
         _, venue_summary = venue_utilization(start, end)
 
         ongoing = Activity.objects.filter(status=Activity.STATUS_IN_PROGRESS).count()
+        approved = Activity.objects.filter(status=Activity.STATUS_APPROVED).count()
         pending = Activity.objects.filter(status=Activity.STATUS_PENDING).count()
         pending_conflicts = ConflictResolutionLog.objects.filter(
             resolution_result=ConflictResolutionLog.RESULT_PENDING_MANUAL
@@ -57,6 +58,7 @@ class DashboardSummaryView(APIView):
 
         return Response({
             'ongoing_count': ongoing,
+            'approved_count': approved,
             'pending_count': pending,
             'pending_conflict_count': pending_conflicts,
             'today_activity_count': today_activities,

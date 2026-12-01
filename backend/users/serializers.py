@@ -16,8 +16,8 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             'id', 'username', 'name', 'role', 'role_display', 'is_organizer', 'is_teacher',
-            'phone', 'email', 'department', 'avatar', 'is_active', 'date_joined',
-            'created_at', 'ledger_identifier', 'ledger_person_type', 'organizer_grant_status',
+            'phone', 'email', 'department', 'avatar', 'is_active', 'is_email_verified',
+            'date_joined', 'created_at', 'ledger_identifier', 'ledger_person_type', 'organizer_grant_status',
         ]
         read_only_fields = ['id', 'date_joined', 'created_at', 'role']
 
@@ -47,6 +47,7 @@ class OrganizerGrantSerializer(serializers.ModelSerializer):
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=6, help_text='密码（至少6位）')
     password2 = serializers.CharField(write_only=True, help_text='确认密码')
+    email = serializers.EmailField(required=True, help_text='用于接收激活链接')
 
     class Meta:
         model = User
@@ -68,8 +69,12 @@ class RegisterSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError('学号/工号与姓名不在人员台账中，请联系管理员导入')
         if User.objects.filter(username=username).exists():
             raise serializers.ValidationError({'username': '该学号/工号已注册'})
-        if User.objects.filter(email__iexact=attrs.get('email', '')).exclude(email='').exists():
+        email = (attrs.get('email') or '').strip().lower()
+        if not email:
+            raise serializers.ValidationError({'email': '邮箱不能为空'})
+        if User.objects.filter(email__iexact=email).exclude(email='').exists():
             raise serializers.ValidationError({'email': '该邮箱已被使用'})
+        attrs['email'] = email
 
         attrs['ledger'] = ledger
         attrs['department'] = attrs.get('department') or ledger.department
@@ -82,6 +87,7 @@ class RegisterSerializer(serializers.ModelSerializer):
         user = User(
             role=ledger.person_type,
             ledger=ledger,
+            is_email_verified=False,
             **validated_data,
         )
         user.set_password(password)
@@ -103,10 +109,12 @@ class ChangePasswordSerializer(serializers.Serializer):
     new_password = serializers.CharField(write_only=True, min_length=6)
 
 
-class ResetPasswordSerializer(serializers.Serializer):
-    username = serializers.CharField()
-    phone = serializers.CharField(help_text='注册时填写的手机号，用于身份校验')
-    new_password = serializers.CharField(min_length=6)
+class PasswordResetRequestSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    password = serializers.CharField(min_length=6)
 
 
 class AdminResetPasswordSerializer(serializers.Serializer):

@@ -20,7 +20,6 @@ urlpatterns = [
     path('api/', include('integrity.urls')),
     path('api/', include('stats.urls')),
     path('api/', include('audit.urls')),
-    path('api/', include('social.urls')),
     path('api/', include('notifications.urls')),
 ]
 

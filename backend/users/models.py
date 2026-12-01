@@ -1,5 +1,9 @@
+import hashlib
+import secrets
+
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.utils import timezone
 
 
 class PersonLedger(models.Model):
@@ -56,6 +60,8 @@ class User(AbstractUser):
     avatar = models.ImageField('头像', upload_to='avatars/', null=True, blank=True)
     ledger = models.OneToOneField(PersonLedger, null=True, blank=True, on_delete=models.SET_NULL,
                                   related_name='user', verbose_name='人员台账')
+    is_email_verified = models.BooleanField('邮箱是否已验证', default=True)
+    email_verified_at = models.DateTimeField('邮箱验证时间', null=True, blank=True)
     created_at = models.DateTimeField('创建时间', auto_now_add=True)
     updated_at = models.DateTimeField('更新时间', auto_now=True)
 
@@ -113,3 +119,53 @@ class OrganizerGrant(models.Model):
 
     def __str__(self):
         return f'{self.user.username}: {self.get_status_display()}'
+
+
+class EmailToken(models.Model):
+    """邮箱验证/重置密码的一次性 Token：只存哈希，限时、一次消费。"""
+    TYPE_ACTIVATION = 'activation'
+    TYPE_PASSWORD_RESET = 'password_reset'
+    TYPE_CHOICES = (
+        (TYPE_ACTIVATION, '邮箱激活'),
+        (TYPE_PASSWORD_RESET, '重置密码'),
+    )
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='email_tokens')
+    token_hash = models.CharField('Token 哈希', max_length=64, unique=True)
+    token_type = models.CharField('类型', max_length=20, choices=TYPE_CHOICES)
+    expires_at = models.DateTimeField('过期时间')
+    used_at = models.DateTimeField('使用时间', null=True, blank=True)
+    created_at = models.DateTimeField('创建时间', auto_now_add=True)
+
+    class Meta:
+        db_table = 'email_tokens'
+        verbose_name = '邮箱 Token'
+        verbose_name_plural = verbose_name
+        ordering = ['-created_at']
+
+    @classmethod
+    def issue(cls, user, token_type, minutes=30):
+        # 同一用户同类型旧 Token 立即作废
+        cls.objects.filter(user=user, token_type=token_type, used_at__isnull=True).update(used_at=timezone.now())
+        raw = secrets.token_urlsafe(32)
+        cls.objects.create(
+            user=user,
+            token_hash=hashlib.sha256(raw.encode()).hexdigest(),
+            token_type=token_type,
+            expires_at=timezone.now() + timezone.timedelta(minutes=minutes),
+        )
+        return raw
+
+    def consume(self, raw):
+        valid = (
+            self.used_at is None
+            and self.expires_at > timezone.now()
+            and secrets.compare_digest(self.token_hash, hashlib.sha256(raw.encode()).hexdigest())
+        )
+        if valid:
+            self.used_at = timezone.now()
+            self.save(update_fields=['used_at'])
+        return valid
+
+    def __str__(self):
+        return f'{self.user.username}: {self.token_type}'

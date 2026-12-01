@@ -16,6 +16,18 @@ const routes = [
     meta: { public: true, title: '注册' },
   },
   {
+    path: '/verify-email',
+    name: 'VerifyEmail',
+    component: () => import('../views/VerifyEmail.vue'),
+    meta: { public: true, title: '邮箱激活' },
+  },
+  {
+    path: '/reset-password',
+    name: 'ResetPassword',
+    component: () => import('../views/ResetPassword.vue'),
+    meta: { public: true, title: '重置密码' },
+  },
+  {
     path: '/',
     component: MainLayout,
     redirect: '/dashboard',

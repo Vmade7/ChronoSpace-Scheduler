@@ -37,8 +37,6 @@ _STATUS_AUDIT_OPERATION = {
 VALID_TRANSITIONS = {
     (Activity.STATUS_DRAFT, Activity.STATUS_PENDING),       # 草稿 -> 待审批（提交审核）
     (Activity.STATUS_PENDING, Activity.STATUS_APPROVED),    # 待审批 -> 已通过
-    (Activity.STATUS_APPROVED, Activity.STATUS_IN_PROGRESS),  # 已通过 -> 进行中
-    (Activity.STATUS_IN_PROGRESS, Activity.STATUS_ENDED),   # 进行中 -> 已结束
     (Activity.STATUS_DRAFT, Activity.STATUS_CANCELLED),     # 草稿 -> 取消
     (Activity.STATUS_PENDING, Activity.STATUS_REJECTED),    # 待审批 -> 驳回
     (Activity.STATUS_PENDING, Activity.STATUS_WITHDRAWN),   # 待审批 -> 撤回

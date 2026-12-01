@@ -6,14 +6,10 @@ from common.models import BaseModel
 class Notification(BaseModel):
     """消息通知（加分项：消息通知）。"""
     TYPE_APPROVAL = 'APPROVAL'
-    TYPE_COMMENT = 'COMMENT'
-    TYPE_LIKE = 'LIKE'
     TYPE_SYSTEM = 'SYSTEM'
     TYPE_AUTHORIZATION = 'AUTHORIZATION'
     TYPE_CHOICES = (
         (TYPE_APPROVAL, '审批'),
-        (TYPE_COMMENT, '评论'),
-        (TYPE_LIKE, '点赞'),
         (TYPE_SYSTEM, '系统'),
         (TYPE_AUTHORIZATION, '授权'),
     )

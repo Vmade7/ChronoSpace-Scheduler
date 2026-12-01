@@ -2,7 +2,7 @@
 
 《Web 开发技术》课程大作业 —— Django + Vue3 前后端分离项目。
 
-在原 Java 课程设计《校园活动智能管理与资源调度平台》基础上，在保留原系统领域模型和业务规则的基础上，重新设计 Web 架构并增加权限、冲突裁决、报名等能力，并使用 **Django + DRF（后端）+ Vue3（前端）** 重新实现，补齐全部加分项。
+
 
 ## 一、技术栈
 
@@ -24,7 +24,7 @@ Web课设/
 │   ├── resources/            # 场地 / 设备 / 捆绑模板
 │   ├── activities/           # 活动 + 状态机 + 冲突检测 + 审批 + 资源捆绑
 │   ├── recommend/            # 多因子智能推荐引擎
-│   ├── integrity/            # 签到 / 使用确认 / 诚信度
+│   ├── integrity/            # 使用确认 / 诚信度
 │   ├── stats/                # 统计报表 + Excel 导出
 │   ├── audit/                # 审计日志
 │   ├── social/               # 评论 / 点赞 / 收藏
@@ -87,11 +87,11 @@ npm run dev     # 默认 http://localhost:5173
 | 角色 | 账号 | 密码 | 说明 |
 |------|------|------|------|
 | 管理员 | admin | admin123 | 审批、资源、用户、授权、审计 |
-| 学生（未授权） | student | student123 | 可浏览/报名，不能发布活动 |
+| 学生（未授权） | student | student123 | 可浏览活动，不能发布活动 |
 | 教师（未授权） | teacher | teacher123 | 默认不可组织活动 |
 | 学生（已授权组织者） | organizer | organizer123 | 可发布/管理自己的活动 |
 
-## 六、已实现功能对照（含全部加分项）
+## 六、已实现功能对照（当前版本）
 
 **基础要求**
 - [x] Django + DRF 提供 RESTful 接口，前后端分离
@@ -105,13 +105,13 @@ npm run dev     # 默认 http://localhost:5173
 - [x] 首页 / 登录注册 / 业务功能页 / 个人中心 / 管理员后台
 - [x] 表单校验、加载提示、消息提示、列表分页
 
-**加分项（全部实现）**
+**加分项（保留项）**
 - [x] JWT 无状态登录（simplejwt）
 - [x] 文件 / 图片上传（头像、活动封面、通用上传接口）
 - [x] ECharts 数据可视化（首页、统计报表、热力图、我的统计）
 - [x] 富文本 / Markdown 编辑器（活动描述，marked 实时预览）
 - [x] 搜索、模糊查询、筛选、排序（DRF SearchFilter + django-filter + OrderingFilter）
-- [x] 评论、点赞、收藏
+- [ ] 评论、点赞、收藏（已按需求移除）
 - [x] 消息通知（审批 / 评论 / 点赞通知，未读角标）
 - [x] 导出 Excel（活动数据 openpyxl）
 - [x] 权限细粒度控制（管理员 / 学生 / 教师 + `is_organizer` 组织授权 + 对象归属 + 状态机）
@@ -121,7 +121,6 @@ npm run dev     # 默认 http://localhost:5173
 - [x] 时间冲突检测（区间重叠算法）
 - [x] 多因子加权智能推荐引擎（容量 0.30 + 设备 0.25 + 冲突 0.30 + 多样性 0.15）
 - [x] 资源捆绑（设备绑定 / 出库扣库存 / 归还恢复库存）
-- [x] 签到（防重复 + 服务端时间 + 诚信分联动）
 - [x] 组织者诚信度体系（爽约 / 取消 / 迟到缺勤扣分、黑名单、排名）
 - [x] 审计日志（状态流转双写 + 前后快照）
 - [x] 冲突热力图（ECharts heatmap）
@@ -170,25 +169,24 @@ npm run dev     # 默认 http://localhost:5173
 
 - `status` / `approval_remark` 为只读，只能通过状态流转动作修改；
 - 只有 `DRAFT/PENDING/REJECTED` 可编辑，只有 `DRAFT` 可删除；已驳回活动可编辑后重新提交；
-- 签到只能给自己（管理员或本活动组织者可代签）；使用确认、设备出入库只能由活动组织者或管理员操作。
+- 使用确认、设备出入库只能由活动组织者或管理员操作。
 
 
-### 7.5 身份、组织授权与报名
+### 7.5 身份、组织授权与邮箱验证
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| POST | `/api/users/ledger/import/` | 管理员导入人员台账（CSV/XLSX），字段 identifier/name/person_type/department |
+| POST | `/api/users/ledger/import/` | 管理员导入人员台账（CSV/XLSX） |
 | GET | `/api/users/ledger/` | 查看人员台账（管理员） |
-| POST | `/api/users/manage/{id}/grant_organizer/` | 授予组织活动权限，body `{reason}` |
-| POST | `/api/users/manage/{id}/revoke_organizer/` | 撤销组织权限，并锁定其草稿 |
-| POST | `/api/activities/{id}/register/` | 报名已通过活动；满员返回 400“活动报名已满” |
-| POST | `/api/activities/{id}/cancel-registration/` | 取消报名，释放名额 |
-| GET | `/api/activities/my_registrations/` | 我的报名列表 |
-| GET | `/api/activities/{id}/registrations/` | 活动报名名单（组织者/管理员） |
-| POST | `/api/activities/{id}/unlock/` | 管理员接管锁定草稿，解除锁定 |
+| POST | `/api/users/manage/{id}/grant_organizer/` | 授予组织活动权限 |
+| POST | `/api/users/manage/{id}/revoke_organizer/` | 撤销组织权限并锁定草稿 |
+| GET | `/api/users/verify-email/{token}/` | 邮箱激活 |
+| POST | `/api/users/resend-verification/` | 重发激活邮件 |
+| POST | `/api/users/password-reset/` | 申请邮箱重置密码 |
+| POST | `/api/users/password-reset/{token}/` | 确认重置密码 |
 
-身份（STUDENT/TEACHER/ADMIN）来自人员台账；`is_organizer` 由管理员单独授予。教师默认不可组织活动，学生/教师被授权后可发布活动；撤销授权后已通过/进行中活动继续走流程，草稿被锁定，管理员可接管。
+身份（STUDENT/TEACHER/ADMIN）来自人员台账；`is_organizer` 由管理员单独授予。注册必须填写邮箱，激活后才能登录。
 
 ### 7.6 注册前置条件
 
-注册时 `username` 就是学号/工号，必须能匹配 `PersonLedger` 中的 `identifier + name`；角色从 `person_type` 继承。管理员账号不进入台账，由 `seed` 创建。
+注册时 `username` 就是学号/工号，必须匹配 `PersonLedger` 的 `identifier + name`；身份从 `person_type` 继承；邮箱必须验证后才能登录。管理员账号由 `seed` 创建，不进入台账。
