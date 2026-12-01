@@ -66,18 +66,35 @@ class Command(BaseCommand):
 
         # 3. 示例场地
         venues = [
-            ('博学楼101', 'V001', Venue.TYPE_CLASSROOM, 60, '博学楼1层', True, False, True, False),
-            ('博学楼201', 'V002', Venue.TYPE_CLASSROOM, 80, '博学楼2层', True, True, True, True),
-            ('图书馆报告厅', 'V003', Venue.TYPE_AUDITORIUM, 300, '图书馆东侧', True, True, True, True),
-            ('大学生活动中心', 'V004', Venue.TYPE_MEETING_ROOM, 120, '活动中心3层', True, True, True, True),
-            ('田径场', 'V005', Venue.TYPE_PLAYGROUND, 1000, '东校区', False, True, False, False),
+            # 名称对应常州工学院校园地图中的主要地点
+            ('图书馆', 'V001', Venue.TYPE_AUDITORIUM, 300, '图书馆', True, True, True, True),
+            ('文化艺术中心', 'V002', Venue.TYPE_AUDITORIUM, 500, '文化艺术中心', True, True, True, True),
+            ('体育馆', 'V003', Venue.TYPE_PLAYGROUND, 800, '体育馆', True, True, True, True),
+            ('体育场', 'V004', Venue.TYPE_PLAYGROUND, 2000, '体育场', False, True, False, False),
+            ('产教楼AB', 'V005', Venue.TYPE_CLASSROOM, 120, '产教楼AB', True, True, True, True),
+            ('产教楼CDE', 'V006', Venue.TYPE_CLASSROOM, 120, '产教楼CDE', True, True, True, True),
+            ('行政楼', 'V007', Venue.TYPE_MEETING_ROOM, 100, '行政楼', True, True, True, True),
+            ('天枢楼', 'V008', Venue.TYPE_CLASSROOM, 100, '天枢楼', True, True, True, True),
         ]
         for name, code, vtype, cap, loc, hp, hs, ha, hm in venues:
-            Venue.objects.get_or_create(
+            venue, created = Venue.objects.get_or_create(
                 code=code,
                 defaults=dict(name=name, type=vtype, capacity=cap, location=loc,
                               has_projector=hp, has_sound=hs, has_ac=ha, has_microphone=hm),
             )
+            if not created:
+                # 旧库中已有 V001-V005，重新执行 seed 时同步为新地图名称
+                venue.name = name
+                venue.type = vtype
+                venue.capacity = cap
+                venue.location = loc
+                venue.has_projector = hp
+                venue.has_sound = hs
+                venue.has_ac = ha
+                venue.has_microphone = hm
+                venue.save(update_fields=['name', 'type', 'capacity', 'location',
+                                          'has_projector', 'has_sound', 'has_ac', 'has_microphone',
+                                          'updated_at'])
         self.stdout.write(self.style.SUCCESS('示例场地已就绪'))
 
         # 4. 示例设备

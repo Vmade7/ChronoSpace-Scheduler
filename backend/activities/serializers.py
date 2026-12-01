@@ -38,7 +38,9 @@ class ActivitySerializer(serializers.ModelSerializer):
             if end_minutes - start_minutes > 12 * 60:
                 errors['end_time'] = '单场活动时长不能超过 12 小时'
 
-        if venue is not None:
+        if venue is None:
+            errors['venue'] = '请选择活动场地'
+        else:
             if venue.status != venue.STATUS_AVAILABLE:
                 errors['venue'] = f'场地【{venue.name}】当前为“{venue.get_status_display()}”，不可预约'
             elif venue.capacity and attendees and attendees > venue.capacity:
