@@ -4,10 +4,10 @@
       <div class="page-title">审批管理</div>
     </div>
 
-    <el-tabs v-model="activeTab" @tab-change="reload">
-      <el-tab-pane label="待审批" name="PENDING" />
-      <el-tab-pane label="已通过" name="APPROVED" />
-      <el-tab-pane label="已驳回" name="REJECTED" />
+    <el-tabs v-model="activeTab">
+      <el-tab-pane :label="`待审批 (${tabTotals.PENDING})`" name="PENDING" />
+      <el-tab-pane :label="`已通过 (${tabTotals.APPROVED})`" name="APPROVED" />
+      <el-tab-pane :label="`已驳回 (${tabTotals.REJECTED})`" name="REJECTED" />
     </el-tabs>
 
     <el-table :data="rows" v-loading="loading" border>
@@ -29,11 +29,6 @@
       </el-table-column>
     </el-table>
 
-    <div class="pagination-wrap">
-      <el-pagination v-model:current-page="page" v-model:page-size="pageSize" :total="total"
-        layout="total, prev, pager, next" @current-change="load" />
-    </div>
-
     <!-- 审批弹窗：冲突详情 + 裁决 + 审批 -->
     <el-dialog v-model="approvalVisible" :title="`审批：${approvalTarget?.name || ''}`" width="660px">
       <el-descriptions :column="2" border size="small">
@@ -46,10 +41,13 @@
       </el-descriptions>
 
       <el-divider content-position="left">冲突检测</el-divider>
+      <el-alert v-if="hasPendingCompetition" type="warning" :closable="false" show-icon style="margin-bottom: 8px">
+        存在更早的待审批申请，请先处理或驳回该申请，不能强制通过。
+      </el-alert>
       <div v-if="conflicts.length === 0" class="no-conflict">未检测到冲突</div>
       <div v-for="(c, i) in conflicts" :key="i" class="conflict-item">
         <div class="conflict-head">
-          <el-tag :type="c.severity === 'ERROR' ? 'danger' : 'warning'" size="small">{{ c.severity }}</el-tag>
+          <el-tag :type="c.severity === 'ERROR' ? 'danger' : 'warning'" size="small">{{ severityText(c.severity) }}</el-tag>
           <span class="conflict-type">{{ typeLabel(c.type) }}</span>
           <el-tag v-if="c.resolved" type="success" size="small">已裁决</el-tag>
         </div>
@@ -67,7 +65,7 @@
       <template #footer>
         <el-button @click="approvalVisible = false">关闭</el-button>
         <el-button type="danger" @click="doApproveReject">驳回</el-button>
-        <el-button v-if="hasBlocking" type="warning" @click="doOverride">强制通过</el-button>
+        <el-button v-if="hasBlocking && !hasPendingCompetition" type="warning" @click="doOverride">强制通过</el-button>
         <el-button type="success" @click="doApprove">通过</el-button>
       </template>
     </el-dialog>
@@ -75,16 +73,16 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import * as api from '../api'
 import { showConflictError } from '../utils/conflict'
 
 const activeTab = ref('PENDING')
-const rows = ref([])
-const total = ref(0)
-const page = ref(1)
-const pageSize = ref(10)
+const TABS = ['PENDING', 'APPROVED', 'REJECTED']
+const tabRows = reactive({ PENDING: [], APPROVED: [], REJECTED: [] })
+const tabTotals = reactive({ PENDING: 0, APPROVED: 0, REJECTED: 0 })
+const rows = computed(() => tabRows[activeTab.value] || [])
 const loading = ref(false)
 
 const typeMap = {
@@ -99,24 +97,30 @@ const conflictTypeMap = {
   ORGANIZER_OVERLAP: '组织者时段冲突',
 }
 function typeLabel(t) { return conflictTypeMap[t] || t || '冲突' }
+function severityText(s) { return { ERROR: '严重冲突', WARNING: '提醒', INFO: '提示' }[s] || '提醒' }
 
 const approvalVisible = ref(false)
 const approvalTarget = ref(null)
 const approvalRemark = ref('')
 const conflicts = ref([])
 const hasBlocking = computed(() => conflicts.value.some(c => c.severity === 'ERROR' && !c.resolved))
+const hasPendingCompetition = computed(() => conflicts.value.some(c => c.code === 'PENDING_COMPETITION'))
 
-async function load() {
+async function loadAll() {
   loading.value = true
   try {
-    const data = await api.getActivities({ status: activeTab.value, page: page.value, page_size: pageSize.value })
-    rows.value = data.results
-    total.value = data.count
+    const results = await Promise.all(TABS.map(status =>
+      api.getActivities({ status, page: 1, page_size: 100 })
+    ))
+    TABS.forEach((status, index) => {
+      const data = results[index]
+      tabRows[status] = data.results || []
+      tabTotals[status] = data.count || tabRows[status].length
+    })
   } finally {
     loading.value = false
   }
 }
-function reload() { page.value = 1; load() }
 
 async function refreshConflicts(id) {
   try {
@@ -148,6 +152,7 @@ async function resolveConflict(c, result) {
   await api.resolveConflict(c.log_id, { resolution_result: result, reason })
   ElMessage.success('已裁决')
   await refreshConflicts(approvalTarget.value.id)
+  await loadAll()
 }
 
 async function doApprove() {
@@ -155,7 +160,7 @@ async function doApprove() {
     await api.approveActivity(approvalTarget.value.id, approvalRemark.value)
     ElMessage.success('已通过')
     approvalVisible.value = false
-    load()
+    loadAll()
   } catch (e) {
     await showConflictError(e)
     await refreshConflicts(approvalTarget.value.id)
@@ -167,7 +172,7 @@ async function doApproveReject() {
   await api.rejectActivity(approvalTarget.value.id, approvalRemark.value)
   ElMessage.success('已驳回')
   approvalVisible.value = false
-  load()
+  loadAll()
 }
 
 async function doOverride() {
@@ -178,7 +183,7 @@ async function doOverride() {
   await api.overrideActivity(approvalTarget.value.id, value)
   ElMessage.success('已强制通过')
   approvalVisible.value = false
-  load()
+  loadAll()
 }
 
 // 快捷驳回（表格行内）
@@ -186,10 +191,10 @@ async function doReject(row) {
   const { value } = await ElMessageBox.prompt('请输入驳回原因', '驳回', { inputType: 'textarea' })
   await api.rejectActivity(row.id, value)
   ElMessage.success('已驳回')
-  load()
+  loadAll()
 }
 
-onMounted(load)
+onMounted(loadAll)
 </script>
 
 <style scoped>
