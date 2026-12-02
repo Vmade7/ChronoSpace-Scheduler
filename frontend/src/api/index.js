@@ -15,7 +15,6 @@ export const getUsers = (params) => request.get('/users/manage/', { params })
 export const assignRole = (id, role) => request.post(`/users/manage/${id}/assign_role/`, { role })
 export const resetUserPassword = (id, newPassword) =>
   request.post(`/users/manage/${id}/reset_password/`, { new_password: newPassword })
-export const toggleUserActive = (id) => request.post(`/users/manage/${id}/toggle_active/`)
 export const grantOrganizer = (id, reason = '') => request.post(`/users/manage/${id}/grant_organizer/`, { reason })
 export const revokeOrganizer = (id, reason = '') => request.post(`/users/manage/${id}/revoke_organizer/`, { reason })
 export const importLedger = (file) => {
@@ -77,9 +76,6 @@ export const recommend = (params) => request.get('/recommend/', { params })
 export const confirmUsage = (data) => request.post('/usage/confirm/', data)
 export const noShowUsage = (data) => request.post('/usage/no-show/', data)
 export const getUsageLogs = (params) => request.get('/usage-logs/', { params })
-export const getIntegrity = (userId) => request.get(`/integrity/${userId}/`)
-export const getIntegrityRanking = () => request.get('/integrity/ranking/')
-export const getBlacklist = () => request.get('/integrity/blacklist/')
 
 // ============================ 统计 / 导出 ============================
 export const getDashboard = () => request.get('/stats/dashboard/')

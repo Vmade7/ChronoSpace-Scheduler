@@ -1,192 +1,442 @@
-# 校园活动智能管理与资源调度平台（Web 版）
+# ChronoSpace-Scheduler
 
-《Web 开发技术》课程大作业 —— Django + Vue3 前后端分离项目。
+**校园活动智能管理与资源调度平台**（Django + Vue3 + MySQL + MinIO）。
 
+在原 Java 课程设计《校园活动智能管理与资源调度平台》的领域模型和业务规则基础上，重新设计并实现 Web 版本。系统围绕“活动发布—冲突检测—审批—资源使用—统计治理”闭环，重点解决校园场地/设备冲突、审批越权、重复占用和资源超卖问题。
 
+---
 
-## 一、技术栈
+## 1. 项目介绍
 
-| 层级 | 技术 |
-|------|------|
-| 后端 | Django 4.2 + Django REST Framework（DRF）+ simplejwt（JWT）|
-| 数据库 | MySQL 8.0 |
-| 前端 | Vue3 + Vite + Vue Router + Pinia + Element Plus + ECharts + marked |
-| 跨域 | django-cors-headers |
+### 核心能力
 
-## 二、目录结构
+- **身份与授权分离**：学生/教师/管理员三种身份来自人员台账；组织活动能力 `is_organizer` 由管理员单独授予，教师默认不能组织。
+- **活动全流程**：草稿 → 待审批 → 已通过/已驳回，支持撤回、取消、锁定草稿、管理员接管。
+- **类型化冲突检测**：场地重叠、设备不足、容量超限、场地维护、组织者同时段冲突；ERROR 级冲突阻断审批。
+- **审批与裁决**：冲突详情、允许/拒绝裁决、强制通过（理由必填 + 审计）；同场地两个待审批申请采用“先提交先处理”，不能都被通过。
+- **设备绑定**：发布/编辑活动时可绑定设备和数量，按时间段做库存校验，防止超卖。
+- **推荐解释**：基于日期、时长、人数、场地类型、设备需求的推荐结果，带因子贡献、排除原因、反事实和策略说明。
+- **统计与治理**：场地时间利用率、设备利用率、部门活动量、热门时段、冲突率、平均审批时长、Excel 导出。
+- **邮箱 Token**：注册邮箱激活、未激活禁止登录、邮箱找回密码；Token 只存哈希且一次性使用。
+- **对象存储**：头像、活动封面、通用上传文件统一存储到 MinIO，MinIO 由 docker-compose 内部容器提供。
+- **搜索与筛选**：活动、场地、设备、用户、审计、使用记录支持关键词模糊搜索和条件筛选。
+- **通知与审计**：审批/授权/系统通知、未读数同步、审计日志查询。
+- **使用确认与爽约记录**：活动通过后可确认场地使用或标记爽约，不做诚信分计算/排名。
 
-```
-Web课设/
-├── backend/                  # Django 后端
-│   ├── config/               # 项目配置（settings/urls/wsgi/asgi）
-│   ├── common/               # 公共基础设施（统一返回/分页/权限/上传/seed）
-│   ├── users/                # 用户与认证（注册/登录/JWT/改密/找回密码）
-│   ├── resources/            # 场地 / 设备 / 捆绑模板
-│   ├── activities/           # 活动 + 状态机 + 冲突检测 + 审批 + 资源捆绑
-│   ├── recommend/            # 多因子智能推荐引擎
-│   ├── integrity/            # 使用确认 / 诚信度
-│   ├── stats/                # 统计报表 + Excel 导出
-│   ├── audit/                # 审计日志
-│   ├── social/               # 评论 / 点赞 / 收藏
-│   ├── notifications/        # 消息通知
-│   ├── sql/init.sql          # 建表 SQL 脚本（交付物）
+### 已移除的功能
+
+根据课程需求变更，以下功能已删除，不再作为未完成项：
+
+- 报名、签到、活动开始/结束；
+- 点赞、评论、收藏；
+- 活动优先级、诚信黑名单、诚信分/排名；
+- 用户与授权页的账号禁用/启用。
+
+---
+
+## 2. 技术栈
+
+| 层 | 技术 |
+|---|---|
+| 后端 | Python 3.12、Django 4.2、Django REST Framework、SimpleJWT |
+| 数据库 | MySQL 8.0（测试可使用 SQLite） |
+| 对象存储 | MinIO（S3 兼容，docker-compose 容器） |
+| 前端 | Vue 3、Vite、Vue Router、Pinia、Element Plus、ECharts |
+| 部署 | Docker、Docker Compose、Nginx、Gunicorn |
+| CI | GitHub Actions |
+
+---
+
+## 3. 目录结构
+
+```text
+ChronoSpace-Scheduler/
+├── backend/
+│   ├── activities/          # 活动、状态机、冲突检测、审批
+│   ├── audit/               # 审计日志
+│   ├── common/              # 统一返回、分页、权限、上传、对象存储
+│   ├── config/              # Django settings / urls / wsgi
+│   ├── integrity/           # 使用确认、爽约记录
+│   ├── notifications/       # 消息通知
+│   ├── recommend/           # 推荐解释引擎
+│   ├── resources/           # 场地、设备、捆绑模板
+│   ├── stats/               # 统计与 Excel 导出
+│   ├── users/               # 注册登录、台账、组织授权、邮箱 Token
+│   ├── sql/init.sql         # MySQL 建表参考脚本
+│   ├── Dockerfile
+│   ├── entrypoint.sh
 │   └── requirements.txt
-├── frontend/                 # Vue3 前端
-│   ├── src/api/              # axios 封装 + 全部接口
-│   ├── src/router/           # 路由（权限路由守卫）
-│   ├── src/stores/           # Pinia 登录状态
-│   ├── src/layouts/          # 主布局（侧边栏 + 顶栏）
-│   └── src/views/            # 23 个页面
-└── docs/设计报告.md           # 课程设计报告
-```
-
-## 三、后端启动
-
-```bash
-cd backend
-
-# 1. 创建并激活虚拟环境
-python3 -m venv venv
-source venv/bin/activate        # Windows: venv\Scripts\activate
-
-# 2. 安装依赖
-pip install -r requirements.txt
-
-# 3. 配置数据库（MySQL 8.0，默认 root/123456，库名 campus_scheduler_web）
-#    可修改 config/settings.py 或通过环境变量 DB_USER / DB_PASSWORD / DB_NAME 覆盖
-#    先确保 MySQL 已启动，库已存在（不存在会自动在 migrate 时报错，先手动建库）：
-#    mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS campus_scheduler_web DEFAULT CHARACTER SET utf8mb4;"
-
-# 4. 生成迁移并建表
-python manage.py makemigrations
-python manage.py migrate
-
-# 5. 初始化管理员与示例数据
-python manage.py seed
-
-# 6. 启动服务（默认 http://127.0.0.1:8000）
-python manage.py runserver
-```
-
-> 说明：`sql/init.sql` 为交付所需的建表 SQL 脚本，schema 与 models 一致；
-> 推荐用 `migrate` 建表（会自动创建 Django 内置 auth 表）。
-
-## 四、前端启动
-
-```bash
-cd frontend
-
-npm install
-npm run dev     # 默认 http://localhost:5173
-```
-
-前端已配置 Vite 代理，把 `/api` 与 `/media` 转发到 `http://127.0.0.1:8000`。
-
-## 五、测试账号
-
-| 角色 | 账号 | 密码 | 说明 |
-|------|------|------|------|
-| 管理员 | admin | admin123 | 审批、资源、用户、授权、审计 |
-| 学生（未授权） | student | student123 | 可浏览活动，不能发布活动 |
-| 教师（未授权） | teacher | teacher123 | 默认不可组织活动 |
-| 学生（已授权组织者） | organizer | organizer123 | 可发布/管理自己的活动 |
-
-## 六、已实现功能对照（当前版本）
-
-**基础要求**
-- [x] Django + DRF 提供 RESTful 接口，前后端分离
-- [x] 用户模块：注册 / 登录 / 退出 / 密码加密 / 修改密码 / 找回密码
-- [x] 数据 CRUD：用户、场地、设备、活动、捆绑模板等 5+ 核心实体
-- [x] REST 风格接口 + 统一返回格式 `{code, message, data}` + 统一异常处理
-- [x] MySQL 数据库 + 建表 SQL 脚本
-- [x] CORS 跨域配置
-- [x] Vue Router + 权限路由控制（未登录不能访问受保护页面）
-- [x] Pinia 管理登录状态
-- [x] 首页 / 登录注册 / 业务功能页 / 个人中心 / 管理员后台
-- [x] 表单校验、加载提示、消息提示、列表分页
-
-**加分项（保留项）**
-- [x] JWT 无状态登录（simplejwt）
-- [x] 文件 / 图片上传（头像、活动封面、通用上传接口）
-- [x] ECharts 数据可视化（首页、统计报表、热力图、我的统计）
-- [x] 富文本 / Markdown 编辑器（活动描述，marked 实时预览）
-- [x] 搜索、模糊查询、筛选、排序（DRF SearchFilter + django-filter + OrderingFilter）
-- [ ] 评论、点赞、收藏（已按需求移除）
-- [x] 消息通知（审批 / 评论 / 点赞通知，未读角标）
-- [x] 导出 Excel（活动数据 openpyxl）
-- [x] 权限细粒度控制（管理员 / 学生 / 教师 + `is_organizer` 组织授权 + 对象归属 + 状态机）
-
-**原系统特色功能（迁移并增强）**
-- [x] 活动状态机（DRAFT→PENDING→APPROVED→IN_PROGRESS→ENDED 等 9 条白名单流转）
-- [x] 时间冲突检测（区间重叠算法）
-- [x] 多因子加权智能推荐引擎（容量 0.30 + 设备 0.25 + 冲突 0.30 + 多样性 0.15）
-- [x] 资源捆绑（设备绑定 / 出库扣库存 / 归还恢复库存）
-- [x] 组织者诚信度体系（爽约 / 取消 / 迟到缺勤扣分、黑名单、排名）
-- [x] 审计日志（状态流转双写 + 前后快照）
-- [x] 冲突热力图（ECharts heatmap）
-
-## 七、统一返回格式
-
-```json
-// 成功
-{ "code": 0, "message": "success", "data": { ... } }
-
-// 失败
-{ "code": 400, "message": "用户名或密码错误", "data": null }
+├── frontend/
+│   ├── src/
+│   ├── Dockerfile
+│   ├── nginx.conf
+│   └── package.json
+├── .github/workflows/ci.yml
+├── docker-compose.yaml
+├── .env.example
+└── README.md
 ```
 
 ---
 
-## 七、本次业务优化新增接口（P0/P1）
+## 4. 环境依赖
 
-### 7.1 冲突检测与裁决
+### 本地开发
 
-| 方法 | 路径 | 说明 |
+- Python **3.12+**
+- Node.js **20+**、npm
+- MySQL **8.0+**
+- 可选：MinIO（本地不启用时使用 `backend/media/` 文件存储）
+
+### 容器化部署
+
+- Docker Engine 24+
+- Docker Compose v2
+- 建议至少 4 GB 内存
+
+---
+
+## 5. 本地开发启动
+
+### 5.1 后端
+
+```bash
+cd backend
+
+# 1) 创建虚拟环境
+python3 -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+
+# 2) 安装依赖
+pip install -r requirements.txt
+
+# 3) 配置数据库（二选一）
+# 方式 A：MySQL
+export DB_ENGINE=mysql
+export DB_HOST=127.0.0.1
+export DB_PORT=3306
+export DB_NAME=campus_scheduler_web
+export DB_USER=root
+export DB_PASSWORD=123456
+
+# 方式 B：本地快速使用 SQLite
+# export DB_ENGINE=sqlite
+
+# 4) 迁移、初始化、启动
+python manage.py migrate
+python manage.py seed
+python manage.py ensure_admin
+python manage.py seed_demo          # 可选：生成演示数据
+python manage.py runserver 0.0.0.0:8000
+```
+
+后端默认地址：`http://127.0.0.1:8000`
+
+健康检查：`http://127.0.0.1:8000/api/common/health/`
+
+### 5.2 前端
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+前端默认地址：`http://127.0.0.1:5173`，Vite 会把 `/api` 和 `/media` 代理到 `http://127.0.0.1:8000`。
+
+### 5.3 默认管理员
+
+本地默认：
+
+- 用户名：`admin`
+- 密码：`admin123`
+
+生产/容器部署时不要使用默认密码，请在 `.env` 中设置 `ADMIN_USERNAME`、`ADMIN_PASSWORD`。每次容器启动都会执行 `python manage.py ensure_admin`，从环境变量同步账号密码。
+
+---
+
+## 6. Docker Compose 容器化部署
+
+### 6.1 服务组成
+
+```text
+┌──────────────┐       ┌──────────────┐
+│   frontend   │──────▶│   backend    │
+│ Nginx + Vue  │ /api  │ Django + Gunicorn
+└──────────────┘       └──────┬───────┘
+                              │
+                 ┌────────────┴────────────┐
+                 ▼                         ▼
+          ┌─────────────┐          ┌─────────────┐
+          │    MySQL    │          │    MinIO    │
+          │     8.0     │          │  S3 兼容    │
+          └─────────────┘          └─────────────┘
+```
+
+包含服务：
+
+| 服务 | 作用 | 默认端口 |
+|---|---|---:|
+| `db` | MySQL 8.0 | 3306 |
+| `minio` | MinIO 对象存储 | 9000/9001 |
+| `minio-init` | 创建 bucket 并设置公共读 | 无 |
+| `backend` | Django + Gunicorn | 8000 |
+| `frontend` | Vue 静态资源 + Nginx 反向代理 | 8080 |
+
+### 6.2 部署步骤
+
+```bash
+# 1) 准备环境变量
+cp .env.example .env
+
+# 2) 必须修改 .env 中的密码和密钥
+#    ADMIN_PASSWORD、DJANGO_SECRET_KEY、MYSQL_ROOT_PASSWORD、
+#    DB_PASSWORD、MINIO_SECRET_KEY
+
+# 3) 构建并启动
+docker compose -f docker-compose.yaml up -d --build
+
+# 4) 查看状态和日志
+docker compose -f docker-compose.yaml ps
+docker compose -f docker-compose.yaml logs -f backend
+
+# 5) 浏览器访问
+# 前端：     http://localhost:8080
+# 后端 API： http://localhost:8000/api/
+# MinIO 控制台：http://localhost:9001
+```
+
+首次启动时 `backend/entrypoint.sh` 会自动执行：
+
+1. `wait_for_db` 等待 MySQL；
+2. `migrate` 建表；
+3. `seed` 基础数据；
+4. `ensure_admin` 从 `.env` 创建/更新管理员；
+5. `seed_demo`（`SEED_DEMO=1` 时）生成演示数据；
+6. `collectstatic`；
+7. 启动 Gunicorn。
+
+### 6.3 管理员账号同步
+
+`.env`：
+
+```dotenv
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=your-strong-password
+ADMIN_EMAIL=admin@example.com
+ADMIN_NAME=系统管理员
+```
+
+每次 `docker compose up` 或重启 `backend` 都会从环境变量同步：
+
+- 已存在同名用户：更新密码、角色、邮箱、启用状态；
+- 不存在：创建超级管理员。
+
+> 修改 `ADMIN_USERNAME` 会创建新管理员；旧用户名账号不会自动删除，避免误删历史数据。
+
+### 6.4 常用运维命令
+
+```bash
+# 停止
+docker compose -f docker-compose.yaml down
+
+# 重新构建后端
+docker compose -f docker-compose.yaml up -d --build backend
+
+# 查看迁移
+docker compose -f docker-compose.yaml exec backend python manage.py showmigrations
+
+# 进入 backend shell
+docker compose -f docker-compose.yaml exec backend sh
+
+# 备份 MySQL
+docker compose -f docker-compose.yaml exec -T db \
+  mysqldump -u root -p"$MYSQL_ROOT_PASSWORD" campus_scheduler_web > backup.sql
+
+# 清空所有数据卷（危险，会删除数据库和 MinIO 文件）
+docker compose -f docker-compose.yaml down -v
+```
+
+---
+
+## 7. MinIO 对象存储
+
+### 7.1 存储内容
+
+- 用户头像：`avatars/`
+- 活动封面/通用图片：`uploads/images/`
+- 通用附件：`uploads/files/`
+
+MinIO bucket 默认：`campus-media`，对象前缀：`media/`。
+
+### 7.2 配置
+
+`.env`：
+
+```dotenv
+MINIO_ACCESS_KEY=minioadmin
+MINIO_SECRET_KEY=change-this-minio-password
+MINIO_BUCKET=campus-media
+MINIO_MEDIA_PREFIX=media
+MINIO_PUBLIC_URL=http://localhost:9000
+MINIO_PORT=9000
+MINIO_CONSOLE_PORT=9001
+```
+
+容器内部：
+
+- `MINIO_ENDPOINT=http://minio:9000`（后端访问）
+- `MINIO_PUBLIC_URL=http://localhost:9000`（浏览器访问；部署到服务器时改成服务器域名/IP）
+
+`minio-init` 启动时会：
+
+```bash
+mc mb -p local/campus-media
+mc anonymous set download local/campus-media
+```
+
+后端通过 `django-storages` 的 S3 后端写入 MinIO，上传接口返回 MinIO 公网 URL。
+
+### 7.3 本地回退
+
+不设置 `USE_MINIO=1` 时，Django 使用本地 `backend/media/`，方便不启动 MinIO 的开发。容器部署默认 `USE_MINIO=1`。
+
+> 旧版本已经存在本地 `backend/media/` 的文件不会自动迁移到 MinIO；如需迁移，使用 `mc cp --recursive` 或重新上传。
+
+---
+
+## 8. CI（GitHub Actions）
+
+工作流文件：`.github/workflows/ci.yml`
+
+### 触发时机
+
+- push 到 `main`
+- Pull Request 提交到 `main`
+- 手动 `workflow_dispatch`
+
+### 任务
+
+| Job | 内容 |
+|---|---|
+| `backend-test` | Python 3.12，安装依赖，`manage.py check`，运行全部 API 测试（SQLite + locmem 邮件后端） |
+| `frontend-build` | Node 20，`npm ci`，`npm run build` |
+| `compose-check` | `docker compose config` 校验 compose 文件 |
+
+CI 当前只做持续集成；CD（自动部署到服务器）在最后收尾阶段再补。
+
+### 本地执行与 CI 相同的命令
+
+```bash
+# 后端
+cd backend
+DB_ENGINE=sqlite \
+EMAIL_BACKEND=django.core.mail.backends.locmem.EmailBackend \
+python manage.py check
+DB_ENGINE=sqlite \
+EMAIL_BACKEND=django.core.mail.backends.locmem.EmailBackend \
+python manage.py test -v 2
+
+# 前端
+cd frontend
+npm ci
+npm run build
+
+# Compose
+docker compose -f docker-compose.yaml config
+```
+
+当前测试覆盖所有 API 路由/动作，包括认证、用户与台账、场地/设备/模板、活动 CRUD/审批/冲突、设备绑定与出入库、推荐、使用确认、统计导出、审计和通知。逐项对照见 [`docs/API测试清单.md`](docs/API测试清单.md)。
+
+---
+
+## 9. 主要 API
+
+所有业务接口以 `/api/` 开头，统一返回：
+
+```json
+{ "code": 0, "message": "success", "data": {} }
+```
+
+- 认证：`/api/users/login/`、`/register/`、`/token/refresh/`
+- 邮箱：`/api/users/verify-email/{token}/`、`/password-reset/`
+- 活动：`/api/activities/`、`/submit/`、`/approve/`、`/reject/`、`/override/`
+- 冲突：`/api/conflicts/check/`、`/api/conflict-logs/`
+- 资源：`/api/venues/`、`/api/equipment/`、`/api/bundles/templates/`
+- 推荐：`/api/recommend/`
+- 统计：`/api/stats/dashboard/`、`/api/export/activities/`
+- 通知：`/api/notifications/`、`/unread_count/`、`/mark_all_read/`
+- 审计：`/api/audit/`
+
+完整清单可查看各 app 的 `urls.py`。
+
+---
+
+## 10. 环境变量
+
+| 变量 | 说明 | 默认 |
 |---|---|---|
-| GET | `/api/activities/{id}/conflicts/` | 返回该活动的类型化冲突（场地/设备/容量/维护/组织者） |
-| POST | `/api/activities/{id}/override/` | 管理员强制通过，body `{reason}` 必填，写审计 |
-| GET | `/api/conflict-logs/` | 冲突日志列表，支持 `activity`、`conflict_type`、`resolution_result` 筛选 |
-| POST | `/api/conflict-logs/{id}/resolve/` | 裁决冲突，body `{resolution_result: ALLOWED/REJECTED, resolution_strategy, reason}` |
+| `DJANGO_SECRET_KEY` | Django 密钥 | 开发默认值（生产必须改） |
+| `DJANGO_DEBUG` | 调试模式 | `1`；compose 默认 `0` |
+| `DJANGO_ALLOWED_HOSTS` | 允许域名，逗号分隔 | `*` |
+| `DB_ENGINE` | `mysql` 或 `sqlite` | `mysql` |
+| `DB_NAME` / `DB_USER` / `DB_PASSWORD` | MySQL 连接 | 见 settings |
+| `DB_HOST` / `DB_PORT` | MySQL 地址/端口 | `127.0.0.1:3306` |
+| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | 管理员账号 | `admin/admin123` |
+| `ADMIN_EMAIL` / `ADMIN_NAME` | 管理员邮箱/名称 | 示例值 |
+| `USE_MINIO` | 是否启用 MinIO | `0` |
+| `MINIO_ENDPOINT` | 后端访问 MinIO 地址 | `http://minio:9000` |
+| `MINIO_PUBLIC_URL` | 浏览器访问 MinIO 地址 | `http://localhost:9000` |
+| `MINIO_BUCKET` | 桶名 | `campus-media` |
+| `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` | MinIO 凭据 | `minioadmin` |
+| `EMAIL_BACKEND` | 邮件后端 | console |
+| `FRONTEND_BASE_URL` | 邮件链接前端地址 | `http://localhost:5173` |
+| `SEED_DEMO` | 是否生成演示数据 | compose 默认 `1` |
 
-`submit` / `approve` 现在都会返回 `conflict_details`；`approve` 存在未裁决 `ERROR` 时返回 `409`，响应 `data.conflicts` 为冲突列表。
+---
 
-### 7.2 推荐解释
+## 11. 测试
 
-`GET /api/recommend/` 新增：
+```bash
+cd backend
+DB_ENGINE=sqlite python manage.py test
+```
 
-- `policy=balanced|efficiency|fairness`：三套权重策略；
-- 每条结果新增 `factor_contributions`（因子贡献）、`counterfactuals`（反事实建议）；
-- 顶层新增 `excluded`（未进入推荐的场地及原因）、`weights`、`policy_label`。
+当前共 49 个测试，覆盖范围包括：
 
-### 7.3 统计口径
+- 健康检查、文件上传；
+- 注册/登录/刷新/退出/改密/邮箱激活/找回密码；
+- 用户台账、管理员用户管理、组织授权；
+- 场地/设备/模板 CRUD；
+- 活动 CRUD、状态流转、审批/驳回/强制通过/解锁；
+- 冲突预检、裁决、设备绑定/出库/归还；
+- 推荐、使用确认/爽约、统计、导出、审计、通知。
 
-- `GET /api/stats/venue-usage/`：场地时间利用率 = 已占用小时 / 08:00-22:00 可开放小时；
-- `GET /api/stats/venue-usage/summary/`：汇总口径；
-- `GET /api/stats/equipment-usage/`：当前占用率 + 时间利用率；
-- 均支持 `start_date` / `end_date`，默认覆盖过去 30 天 + 未来 30 天。
+---
 
-### 7.4 权限与状态约束
+## 12. 常见问题
 
-- `status` / `approval_remark` 为只读，只能通过状态流转动作修改；
-- 只有 `DRAFT/PENDING/REJECTED` 可编辑，只有 `DRAFT` 可删除；已驳回活动可编辑后重新提交；
-- 使用确认、设备出入库只能由活动组织者或管理员操作。
+### 1）后端启动提示数据库连接失败
 
+- 本地 MySQL 未启动，或 `DB_HOST/DB_PORT/DB_PASSWORD` 不正确；
+- 可临时设置 `DB_ENGINE=sqlite` 验证代码。
 
-### 7.5 身份、组织授权与邮箱验证
+### 2）容器启动后前端 502
 
-| 方法 | 路径 | 说明 |
-|---|---|---|
-| POST | `/api/users/ledger/import/` | 管理员导入人员台账（CSV/XLSX） |
-| GET | `/api/users/ledger/` | 查看人员台账（管理员） |
-| POST | `/api/users/manage/{id}/grant_organizer/` | 授予组织活动权限 |
-| POST | `/api/users/manage/{id}/revoke_organizer/` | 撤销组织权限并锁定草稿 |
-| GET | `/api/users/verify-email/{token}/` | 邮箱激活 |
-| POST | `/api/users/resend-verification/` | 重发激活邮件 |
-| POST | `/api/users/password-reset/` | 申请邮箱重置密码 |
-| POST | `/api/users/password-reset/{token}/` | 确认重置密码 |
+- 等 `backend` 健康检查通过：`docker compose ps`；
+- 查看 `docker compose logs backend`，通常是 MySQL 未就绪或迁移失败。
 
-身份（STUDENT/TEACHER/ADMIN）来自人员台账；`is_organizer` 由管理员单独授予。注册必须填写邮箱，激活后才能登录。
+### 3）上传图片返回 MinIO 地址但浏览器打不开
 
-### 7.6 注册前置条件
+- 确认 `MINIO_PUBLIC_URL` 是浏览器可访问的地址；
+- 部署在服务器时不能继续用 `localhost`，要改成服务器 IP/域名；
+- 确认 `minio-init` 已成功执行 `mc anonymous set download`。
 
-注册时 `username` 就是学号/工号，必须匹配 `PersonLedger` 的 `identifier + name`；身份从 `person_type` 继承；邮箱必须验证后才能登录。管理员账号由 `seed` 创建，不进入台账。
+### 4）修改管理员密码不生效
+
+- 改 `.env` 后执行 `docker compose up -d backend`，entrypoint 会重新执行 `ensure_admin`；
+- 仅 `docker compose restart backend` 也会重新执行 entrypoint。
+
+### 5）CI 中测试使用 MySQL 吗？
+
+当前 CI 使用 SQLite，保证测试快速且不依赖外部服务；生产/容器使用 MySQL。数据库结构由 Django migrations 保证一致。

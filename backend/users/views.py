@@ -228,7 +228,7 @@ class UserViewSet(viewsets.ModelViewSet):
     queryset = User.objects.select_related('ledger', 'organizer_grant').all().order_by('-date_joined')
     serializer_class = UserSerializer
     permission_classes = [IsAdminUser]
-    filterset_fields = ['role', 'is_active']
+    filterset_fields = ['role']
     search_fields = ['username', 'name', 'phone', 'department']
     ordering_fields = ['date_joined', 'username']
 
@@ -236,7 +236,7 @@ class UserViewSet(viewsets.ModelViewSet):
         return Response({'detail': '用户只能通过人员台账注册，不能在此直接创建'}, status=status.HTTP_405_METHOD_NOT_ALLOWED)
 
     def destroy(self, request, *args, **kwargs):
-        return Response({'detail': '用户不允许删除，请使用禁用'}, status=status.HTTP_405_METHOD_NOT_ALLOWED)
+        return Response({'detail': '用户不允许删除'}, status=status.HTTP_405_METHOD_NOT_ALLOWED)
 
     @action(detail=True, methods=['post'])
     def grant_organizer(self, request, pk=None):
@@ -315,13 +315,6 @@ class UserViewSet(viewsets.ModelViewSet):
         user.save()
         return Response({'message': '密码已重置'})
 
-    @action(detail=True, methods=['post'])
-    def toggle_active(self, request, pk=None):
-        """启用/禁用账号。"""
-        user = self.get_object()
-        user.is_active = not user.is_active
-        user.save()
-        return Response(UserSerializer(user).data)
 
 
 class LedgerViewSet(viewsets.ReadOnlyModelViewSet):

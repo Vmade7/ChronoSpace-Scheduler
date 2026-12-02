@@ -48,9 +48,6 @@ class DashboardSummaryView(APIView):
             status__in=[Activity.STATUS_CANCELLED, Activity.STATUS_REJECTED, Activity.STATUS_WITHDRAWN]
         ).count()
 
-        my_integrity = 100
-        if hasattr(request.user, 'integrity_record'):
-            my_integrity = request.user.integrity_record.integrity_score
 
         recent = Activity.objects.filter(
             status__in=[Activity.STATUS_APPROVED, Activity.STATUS_IN_PROGRESS]
@@ -69,7 +66,6 @@ class DashboardSummaryView(APIView):
                 'start_date': venue_summary['start_date'],
                 'end_date': venue_summary['end_date'],
             },
-            'my_integrity': my_integrity,
             'total_activities': Activity.objects.count(),
             'total_venues': Venue.objects.count(),
             'total_equipment': Equipment.objects.count(),
@@ -259,7 +255,7 @@ class ExportActivitiesView(APIView):
         ws = wb.active
         ws.title = '活动数据'
         headers = ['ID', '活动名称', '类型', '场地', '日期', '开始时间', '结束时间',
-                   '人数', '组织者', '状态', '学分时长', '优先级']
+                   '人数', '组织者', '状态', '学分时长']
         ws.append(headers)
 
         for a in Activity.objects.select_related('venue', 'organizer').all():
@@ -267,7 +263,7 @@ class ExportActivitiesView(APIView):
                 a.id, a.name, a.get_type_display(), a.venue.name if a.venue else '',
                 a.date, a.start_time.strftime('%H:%M'), a.end_time.strftime('%H:%M'),
                 a.attendees, a.organizer.name, a.get_status_display(),
-                float(a.credit_hours or 0), a.priority,
+                float(a.credit_hours or 0),
             ])
 
         response = HttpResponse(

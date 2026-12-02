@@ -2,7 +2,7 @@
 import os
 import uuid
 
-from django.conf import settings
+from django.core.files.storage import default_storage
 from rest_framework.views import APIView
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.permissions import IsAuthenticated
@@ -50,17 +50,12 @@ class UploadView(APIView):
             sub = 'files'
 
         rel = f'uploads/{sub}/{uuid.uuid4().hex}{ext}'
-        abs_path = settings.MEDIA_ROOT / rel
-        abs_path.parent.mkdir(parents=True, exist_ok=True)
-
-        with open(abs_path, 'wb+') as destination:
-            for chunk in file.chunks():
-                destination.write(chunk)
-
-        url = settings.MEDIA_URL + rel
+        saved_name = default_storage.save(rel, file)
+        url = default_storage.url(saved_name)
         return Response({
             'url': url,
-            'name': file.name,
+            'name': saved_name,
+            'original_name': file.name,
             'size': file.size,
             'content_type': file.content_type,
         })

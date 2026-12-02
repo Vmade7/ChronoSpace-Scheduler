@@ -4,6 +4,12 @@
       <div class="page-title">审批管理</div>
     </div>
 
+    <div class="toolbar">
+      <el-input v-model="searchQuery" placeholder="搜索活动名称/组织者/场地" clearable style="width: 280px" @keyup.enter="loadAll" @clear="loadAll" />
+      <el-button @click="loadAll"><el-icon><Search /></el-icon> 查询</el-button>
+      <el-button @click="searchQuery = ''; loadAll()">重置</el-button>
+    </div>
+
     <el-tabs v-model="activeTab">
       <el-tab-pane :label="`待审批 (${tabTotals.PENDING})`" name="PENDING" />
       <el-tab-pane :label="`已通过 (${tabTotals.APPROVED})`" name="APPROVED" />
@@ -79,6 +85,7 @@ import * as api from '../api'
 import { showConflictError } from '../utils/conflict'
 
 const activeTab = ref('PENDING')
+const searchQuery = ref('')
 const TABS = ['PENDING', 'APPROVED', 'REJECTED']
 const tabRows = reactive({ PENDING: [], APPROVED: [], REJECTED: [] })
 const tabTotals = reactive({ PENDING: 0, APPROVED: 0, REJECTED: 0 })
@@ -110,7 +117,7 @@ async function loadAll() {
   loading.value = true
   try {
     const results = await Promise.all(TABS.map(status =>
-      api.getActivities({ status, page: 1, page_size: 100 })
+      api.getActivities({ status, search: searchQuery.value || undefined, page: 1, page_size: 100 })
     ))
     TABS.forEach((status, index) => {
       const data = results[index]

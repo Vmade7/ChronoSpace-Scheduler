@@ -20,7 +20,6 @@
         <el-option label="日期升序" value="date" />
         <el-option label="日期降序" value="-date" />
         <el-option label="人数降序" value="-attendees" />
-        <el-option label="优先级降序" value="-priority" />
       </el-select>
       <el-button @click="reload"><el-icon><Search /></el-icon> 查询</el-button>
       <el-button @click="reset">重置</el-button>

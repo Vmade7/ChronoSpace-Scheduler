@@ -48,8 +48,8 @@ class ActivityViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
     filterset_fields = ['status', 'type', 'venue', 'date']
-    search_fields = ['name', 'contact_name', 'description']
-    ordering_fields = ['date', 'start_time', 'attendees', 'priority', 'created_at']
+    search_fields = ['name', 'contact_name', 'description', 'venue__name', 'organizer__name', 'organizer__username']
+    ordering_fields = ['date', 'start_time', 'attendees', 'created_at']
 
     def get_permissions(self):
         # 发布/编辑/撤回/取消：需要组织者能力；审批/强制通过/解锁：仅管理员
@@ -243,7 +243,7 @@ class ActivityViewSet(viewsets.ModelViewSet):
         log_conflicts(
             activity, blockers,
             result=ConflictResolutionLog.RESULT_ALLOWED,
-            strategy=ConflictResolutionLog.STRATEGY_PRIORITY,
+            strategy=ConflictResolutionLog.STRATEGY_MANUAL,
             reason=reason,
             resolved_by=request.user.username,
         )
@@ -363,7 +363,7 @@ class ActivityEquipmentViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        qs = ActivityEquipment.objects.select_related('activity', 'equipment').all()
+        qs = ActivityEquipment.objects.select_related('activity', 'equipment').order_by('-id')
         if not self.request.user.is_admin:
             qs = qs.filter(activity__organizer=self.request.user)
         return qs

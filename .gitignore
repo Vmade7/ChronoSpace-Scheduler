@@ -3,7 +3,8 @@ backend/venv/
 __pycache__/
 *.pyc
 backend/media/
-backend/staticfiles/
+backend/staticfiles/*
+!backend/staticfiles/.gitkeep
 backend/.env
 
 # Node / Vue
@@ -13,3 +14,5 @@ frontend/dist/
 # 系统
 .DS_Store
 *.log
+db.sqlite3
+*.sqlite3

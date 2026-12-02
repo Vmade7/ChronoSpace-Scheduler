@@ -21,7 +21,6 @@
             <el-descriptions-item label="参与人数">{{ activity.attendees }}</el-descriptions-item>
             <el-descriptions-item label="组织者">{{ activity.organizer_name }}</el-descriptions-item>
             <el-descriptions-item label="学分时长">{{ activity.credit_hours }}</el-descriptions-item>
-            <el-descriptions-item label="优先级">{{ activity.priority }}</el-descriptions-item>
           </el-descriptions>
 
           <div class="action-bar">

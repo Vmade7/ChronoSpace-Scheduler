@@ -5,6 +5,14 @@
       <el-button size="small" @click="onMarkAll">全部标记已读</el-button>
     </div>
 
+    <div class="toolbar">
+      <el-select v-model="typeFilter" placeholder="通知类型" clearable style="width: 160px" @change="load">
+        <el-option label="审批" value="APPROVAL" />
+        <el-option label="授权" value="AUTHORIZATION" />
+        <el-option label="系统" value="SYSTEM" />
+      </el-select>
+    </div>
+
     <el-tabs v-model="filter" @tab-change="load">
       <el-tab-pane label="全部" name="" />
       <el-tab-pane label="未读" name="false" />
@@ -30,6 +38,7 @@ import { useNotificationStore } from '../stores/notifications'
 
 const rows = ref([])
 const filter = ref('')
+const typeFilter = ref('')
 const notificationStore = useNotificationStore()
 
 function typeText(t) {
@@ -42,6 +51,7 @@ function typeTag(t) {
 async function load() {
   const params = { page_size: 100 }
   if (filter.value) params.is_read = filter.value
+  if (typeFilter.value) params.type = typeFilter.value
   const data = await api.getNotifications(params)
   rows.value = data.results || data
 }

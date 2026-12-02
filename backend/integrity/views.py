@@ -1,4 +1,3 @@
-from django.contrib.auth import get_user_model
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 from rest_framework import status, viewsets
@@ -7,12 +6,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from activities.models import Activity
-from common.permissions import IsAdminUser
-from integrity.models import OrgIntegrityRecord, VenueUsageLog
-from integrity.serializers import (
-    OrgIntegrityRecordSerializer, VenueUsageLogSerializer, UsageConfirmSerializer,
-)
-from integrity.services import ensure_record, recalc_integrity, refresh_rankings
+from integrity.models import VenueUsageLog
+from integrity.serializers import VenueUsageLogSerializer, UsageConfirmSerializer
 
 
 class UsageConfirmView(APIView):
@@ -42,7 +37,6 @@ class UsageConfirmView(APIView):
         log.status = VenueUsageLog.STATUS_CONFIRMED
         log.confirmed_at = timezone.now()
         log.save()
-        recalc_integrity(activity.organizer)
         return Response(VenueUsageLogSerializer(log).data)
 
 
@@ -71,41 +65,7 @@ class UsageNoShowView(APIView):
         log.status = VenueUsageLog.STATUS_NO_SHOW
         log.no_show_reason = serializer.validated_data.get('no_show_reason', '超时未确认')
         log.save()
-        recalc_integrity(activity.organizer)
         return Response(VenueUsageLogSerializer(log).data)
-
-
-class IntegrityDetailView(APIView):
-    """诚信分详情：GET /api/integrity/{userId}/"""
-    permission_classes = [IsAuthenticated]
-
-    def get(self, request, pk):
-        if not request.user.is_admin and request.user.id != int(pk):
-            return Response({'detail': '无权查看他人诚信分'}, status=status.HTTP_403_FORBIDDEN)
-        user = get_user_model().objects.get(pk=pk)
-        record = ensure_record(user)
-        recalc_integrity(user)
-        record.refresh_from_db()
-        return Response(OrgIntegrityRecordSerializer(record).data)
-
-
-class IntegrityRankingView(APIView):
-    """诚信分排名：GET /api/integrity/ranking/（管理员）"""
-    permission_classes = [IsAdminUser]
-
-    def get(self, request):
-        refresh_rankings()
-        qs = OrgIntegrityRecord.objects.select_related('organizer').order_by('-integrity_score')
-        return Response(OrgIntegrityRecordSerializer(qs, many=True).data)
-
-
-class IntegrityBlacklistView(APIView):
-    """黑名单查询：GET /api/integrity/blacklist/"""
-    permission_classes = [IsAdminUser]
-
-    def get(self, request):
-        qs = OrgIntegrityRecord.objects.filter(is_blacklisted=True).select_related('organizer')
-        return Response(OrgIntegrityRecordSerializer(qs, many=True).data)
 
 
 class VenueUsageLogViewSet(viewsets.ReadOnlyModelViewSet):
@@ -113,10 +73,11 @@ class VenueUsageLogViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = VenueUsageLogSerializer
     permission_classes = [IsAuthenticated]
     filterset_fields = ['status', 'venue', 'organizer']
+    search_fields = ['activity__name', 'venue__name', 'organizer__name', 'organizer__username']
     ordering_fields = ['created_at']
 
     def get_queryset(self):
-        qs = VenueUsageLog.objects.select_related('activity', 'venue', 'organizer').all()
+        qs = VenueUsageLog.objects.select_related('activity', 'venue', 'organizer').order_by('-id')
         if not self.request.user.is_admin:
             qs = qs.filter(organizer=self.request.user)
         return qs

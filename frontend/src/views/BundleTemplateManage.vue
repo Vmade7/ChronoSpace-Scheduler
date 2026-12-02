@@ -5,6 +5,17 @@
       <el-button type="primary" @click="openDialog()"><el-icon><Plus /></el-icon> 新增模板</el-button>
     </div>
 
+    <div class="toolbar">
+      <el-input v-model="query.search" placeholder="搜索模板名称" clearable style="width: 240px" @keyup.enter="load" @clear="load" />
+      <el-select v-model="query.venue_type" placeholder="适用场地类型" clearable style="width: 170px" @change="load">
+        <el-option label="教室" value="CLASSROOM" />
+        <el-option label="报告厅" value="AUDITORIUM" />
+        <el-option label="会议室" value="MEETING_ROOM" />
+      </el-select>
+      <el-button @click="load"><el-icon><Search /></el-icon> 查询</el-button>
+      <el-button @click="reset">重置</el-button>
+    </div>
+
     <el-table :data="rows" v-loading="loading" border>
       <el-table-column prop="name" label="模板名称" width="180" />
       <el-table-column prop="venue_type" label="适用场地类型" width="150" />
@@ -54,6 +65,7 @@ import * as api from '../api'
 
 const rows = ref([])
 const equipmentList = ref([])
+const query = reactive({ search: '', venue_type: '' })
 const loading = ref(false)
 const dialogVisible = ref(false)
 const formRef = ref()
@@ -63,9 +75,17 @@ const rules = { name: [{ required: true, message: '请输入模板名称', trigg
 async function load() {
   loading.value = true
   try {
-    const data = await api.getBundleTemplates({ page_size: 100 })
+    const params = { page_size: 100 }
+    if (query.search) params.search = query.search
+    if (query.venue_type) params.venue_type = query.venue_type
+    const data = await api.getBundleTemplates(params)
     rows.value = data.results || data
   } finally { loading.value = false }
+}
+
+function reset() {
+  Object.assign(query, { search: '', venue_type: '' })
+  load()
 }
 
 function openDialog(row) {

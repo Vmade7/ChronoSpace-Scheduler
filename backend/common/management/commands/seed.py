@@ -7,6 +7,7 @@ from django.utils import timezone
 from django.db import transaction
 
 from users.models import OrganizerGrant, PersonLedger, User
+from users.services import ensure_admin_account
 from resources.models import Venue, Equipment
 
 
@@ -15,18 +16,12 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options):
-        # 1. 管理员账号
-        admin = User.objects.filter(username='admin').first()
-        if admin is None:
-            admin = User.objects.create_superuser(
-                username='admin', password='admin123',
-                email='admin@example.com', role=User.ROLE_ADMIN, name='系统管理员',
-            )
-            self.stdout.write(self.style.SUCCESS('已创建管理员 admin / admin123'))
+        # 1. 管理员账号：从 ADMIN_USERNAME/ADMIN_PASSWORD 环境变量读取
+        admin, created = ensure_admin_account()
+        if created:
+            self.stdout.write(self.style.SUCCESS(f'已创建管理员 {admin.username}'))
         else:
-            admin.role = User.ROLE_ADMIN
-            admin.save(update_fields=['role', 'updated_at'])
-            self.stdout.write('管理员 admin 已存在，角色已设为 ADMIN')
+            self.stdout.write(self.style.SUCCESS(f'已同步管理员 {admin.username} 的账号信息'))
 
         # 2. 人员台账 + 学生/教师示例账号
         ledger_student, _ = PersonLedger.objects.update_or_create(

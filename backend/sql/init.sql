@@ -136,7 +136,6 @@ CREATE TABLE IF NOT EXISTS activities (
     status           VARCHAR(20)  NOT NULL DEFAULT 'DRAFT' COMMENT 'DRAFT/PENDING/APPROVED/REJECTED/IN_PROGRESS/ENDED/CANCELLED/WITHDRAWN',
     state_updated_at DATETIME(6)  NULL,
     credit_hours     DECIMAL(3,1) NOT NULL DEFAULT 0,
-    priority         INT          NOT NULL DEFAULT 0,
     approval_remark  LONGTEXT     NOT NULL,
     is_locked        TINYINT(1)   NOT NULL DEFAULT 0,
     locked_reason    LONGTEXT     NOT NULL,
@@ -218,28 +217,7 @@ CREATE TABLE IF NOT EXISTS venue_usage_logs (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ---------------------------------------------------------------------
--- 9. org_integrity_records（组织者诚信记录表）
--- ---------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS org_integrity_records (
-    id                    BIGINT AUTO_INCREMENT PRIMARY KEY,
-    organizer_id          BIGINT        NOT NULL UNIQUE,
-    total_bookings        INT           NOT NULL DEFAULT 0,
-    total_no_shows        INT           NOT NULL DEFAULT 0,
-    total_cancellations   INT           NOT NULL DEFAULT 0,
-    cancel_rate           DECIMAL(5,4)  NOT NULL DEFAULT 0,
-    on_time_confirm_rate  DECIMAL(5,4)  NOT NULL DEFAULT 0,
-    integrity_score       INT           NOT NULL DEFAULT 100,
-    rank                  INT           NULL,
-    is_blacklisted        TINYINT(1)    NOT NULL DEFAULT 0,
-    max_booking_limit     INT           NOT NULL DEFAULT 5,
-    last_calculated_at    DATETIME(6)   NULL,
-    created_at            DATETIME(6)   NOT NULL,
-    updated_at            DATETIME(6)   NOT NULL,
-    CONSTRAINT fk_oir_organizer FOREIGN KEY (organizer_id) REFERENCES users(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
--- ---------------------------------------------------------------------
--- 10. activity_state_history（活动状态流转历史表）
+-- 9. activity_state_history（活动状态流转历史表）
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS activity_state_history (
     id          BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -263,7 +241,7 @@ CREATE TABLE IF NOT EXISTS conflict_resolution_logs (
     conflict_with_activity_id BIGINT      NULL,
     conflict_type             VARCHAR(40) NOT NULL DEFAULT '',
     severity                  VARCHAR(20) NOT NULL DEFAULT '',
-    resolution_strategy       VARCHAR(50) NOT NULL COMMENT 'PRIORITY/FIRST_COME/MANUAL_REVIEW',
+    resolution_strategy       VARCHAR(50) NOT NULL COMMENT 'FIRST_COME/MANUAL_REVIEW',
     resolution_result         VARCHAR(20) NOT NULL COMMENT 'ALLOWED/REJECTED/PENDING_MANUAL',
     reason                    LONGTEXT    NOT NULL,
     resolved_by               VARCHAR(50) NOT NULL DEFAULT '',

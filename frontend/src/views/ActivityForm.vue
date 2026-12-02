@@ -90,9 +90,6 @@
       <el-form-item label="学分时长">
         <el-input-number v-model="form.credit_hours" :min="0" :step="0.5" :precision="1" />
       </el-form-item>
-      <el-form-item label="优先级">
-        <el-input-number v-model="form.priority" :min="0" />
-      </el-form-item>
 
       <el-form-item>
         <el-button type="info" @click="save(false)">保存草稿</el-button>
@@ -134,7 +131,7 @@ const form = reactive({
   name: '', type: 'LECTURE', attendees: 30, cover: '', description: '',
   venue: null, date: '', start_time: '', end_time: '',
   equipment_items: [],
-  contact_name: '', contact_phone: '', credit_hours: 0, priority: 0,
+  contact_name: '', contact_phone: '', credit_hours: 0,
 })
 
 const rules = {
@@ -225,7 +222,7 @@ function buildPayload() {
     venue: form.venue || null, date: form.date,
     start_time: form.start_time, end_time: form.end_time,
     contact_name: form.contact_name, contact_phone: form.contact_phone,
-    credit_hours: form.credit_hours, priority: form.priority,
+    credit_hours: form.credit_hours,
   }
 }
 
@@ -275,7 +272,7 @@ onMounted(async () => {
       venue: activity.venue, date: activity.date,
       start_time: activity.start_time, end_time: activity.end_time,
       contact_name: activity.contact_name, contact_phone: activity.contact_phone,
-      credit_hours: Number(activity.credit_hours || 0), priority: activity.priority,
+      credit_hours: Number(activity.credit_hours || 0),
     })
   }
 })

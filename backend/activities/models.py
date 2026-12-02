@@ -57,7 +57,6 @@ class Activity(BaseModel):
     status = models.CharField('状态', max_length=20, choices=STATUS_CHOICES, default=STATUS_DRAFT)
     state_updated_at = models.DateTimeField('状态更新时间', null=True, blank=True)
     credit_hours = models.DecimalField('学分时长（小时）', max_digits=3, decimal_places=1, default=0)
-    priority = models.IntegerField('优先级', default=0)
     approval_remark = models.TextField('审批备注', blank=True, default='')
     is_locked = models.BooleanField('是否锁定', default=False)
     locked_reason = models.TextField('锁定原因', blank=True, default='')
@@ -120,11 +119,9 @@ class ActivityStateHistory(BaseModel):
 
 class ConflictResolutionLog(BaseModel):
     """冲突解决日志表。"""
-    STRATEGY_PRIORITY = 'PRIORITY'
     STRATEGY_FIRST_COME = 'FIRST_COME'
     STRATEGY_MANUAL = 'MANUAL_REVIEW'
     STRATEGY_CHOICES = (
-        (STRATEGY_PRIORITY, '优先级裁决'),
         (STRATEGY_FIRST_COME, '先到先得'),
         (STRATEGY_MANUAL, '人工审核'),
     )

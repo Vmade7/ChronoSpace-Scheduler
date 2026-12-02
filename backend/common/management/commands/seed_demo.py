@@ -5,6 +5,7 @@
 依赖：先执行 python manage.py seed 初始化账号/场地/设备。
 幂等：活动名以“演示·”开头，已存在则跳过，可重复执行。
 """
+import os
 import random
 from datetime import timedelta, time as dtime
 
@@ -34,7 +35,13 @@ class Command(BaseCommand):
             return
 
         rng = random.Random(20261130)
-        admin = User.objects.get(username='admin')
+        admin_username = os.environ.get('ADMIN_USERNAME', 'admin')
+        admin = User.objects.filter(username=admin_username).first()
+        if admin is None:
+            admin = User.objects.filter(role=User.ROLE_ADMIN).first()
+        if admin is None:
+            self.stderr.write('未找到管理员账号，请先设置 ADMIN_USERNAME 并执行 ensure_admin')
+            return
         organizer = User.objects.get(username='organizer')
         venues = {v.code: v for v in Venue.objects.all()}
         today = timezone.now().date()
@@ -73,7 +80,6 @@ class Command(BaseCommand):
                 contact_name=organizer_user.name or organizer_user.username,
                 contact_phone=organizer_user.phone or '',
                 credit_hours=credit, description=description,
-                priority=rng.randint(0, 3),
             )
             chain = CHAINS.get(status, [('', status)])
             n = len(chain)

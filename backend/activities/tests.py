@@ -103,7 +103,7 @@ class ActivityConflictTests(TestCase):
                 )
             admin_client.post(
                 f'/api/conflict-logs/{log.id}/resolve/',
-                {'resolution_result': 'ALLOWED', 'resolution_strategy': 'PRIORITY', 'reason': '协调'},
+                {'resolution_result': 'ALLOWED', 'resolution_strategy': 'MANUAL_REVIEW', 'reason': '协调'},
                 format='json',
             )
 
@@ -204,3 +204,152 @@ class ActivityConflictTests(TestCase):
         }, format='json')
         self.assertEqual(response.status_code, 400)
         self.assertIn('attendees', response.json()['data'])
+
+
+class ActivityApiCoverageTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            username='cover_admin', password='pass1234', role=User.ROLE_ADMIN, name='覆盖管理员')
+        self.organizer = User.objects.create_user(
+            username='cover_org', password='pass1234', role=User.ROLE_STUDENT, name='覆盖组织者')
+        self.other = User.objects.create_user(
+            username='cover_other', password='pass1234', role=User.ROLE_STUDENT, name='覆盖其他人')
+        OrganizerGrant.objects.create(
+            user=self.organizer, status=OrganizerGrant.STATUS_APPROVED,
+            granted_by=self.admin, reason='测试',
+        )
+        self.venue = Venue.objects.create(
+            name='覆盖场地', code='COV-V1', capacity=100,
+            status=Venue.STATUS_AVAILABLE,
+        )
+        self.equipment = Equipment.objects.create(
+            name='覆盖设备', code='COV-E1', type=Equipment.TYPE_PROJECTOR,
+            total_count=10, available_count=10, status=Equipment.STATUS_AVAILABLE,
+        )
+        self.client = APIClient()
+        self.client.force_authenticate(self.organizer)
+        self.admin_client = APIClient()
+        self.admin_client.force_authenticate(self.admin)
+
+    def _payload(self, **overrides):
+        payload = {
+            'name': '覆盖活动', 'type': 'LECTURE', 'venue': self.venue.id,
+            'date': '2027-01-10', 'start_time': '14:00', 'end_time': '16:00',
+            'attendees': 20, 'contact_name': '组织者',
+        }
+        payload.update(overrides)
+        return payload
+
+    def _create(self, **overrides):
+        response = self.client.post('/api/activities/', self._payload(**overrides), format='json')
+        self.assertEqual(response.status_code, 201)
+        return response.json()['data']
+
+    def test_activity_crud_and_public_list(self):
+        activity = self._create()
+        activity_id = activity['id']
+        self.assertEqual(self.client.get('/api/activities/').status_code, 200)
+        self.assertEqual(self.client.get(f'/api/activities/{activity_id}/').status_code, 200)
+        response = self.client.patch(
+            f'/api/activities/{activity_id}/', {'name': '覆盖活动改'}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.client.get('/api/activities/public/').status_code, 200)
+        self.assertEqual(
+            self.client.delete(f'/api/activities/{activity_id}/').status_code, 204)
+
+    def test_submit_withdraw_cancel_state_log_and_conflicts(self):
+        activity = self._create()
+        activity_id = activity['id']
+        self.assertEqual(
+            self.client.post(f'/api/activities/{activity_id}/submit/').status_code, 200)
+        self.assertEqual(
+            self.client.get(f'/api/activities/{activity_id}/state_log/').status_code, 200)
+        self.assertEqual(
+            self.client.get(f'/api/activities/{activity_id}/conflicts/').status_code, 200)
+        self.assertEqual(
+            self.client.post(f'/api/activities/{activity_id}/withdraw/').status_code, 200)
+
+        draft = self._create(name='取消活动')
+        self.assertEqual(
+            self.client.post(f'/api/activities/{draft["id"]}/cancel/').status_code, 200)
+
+    def test_reject_unlock_and_permissions(self):
+        activity = self._create(name='驳回活动')
+        activity_id = activity['id']
+        self.client.post(f'/api/activities/{activity_id}/submit/')
+        response = self.admin_client.post(
+            f'/api/activities/{activity_id}/reject/', {'remark': '材料不齐'}, format='json')
+        self.assertEqual(response.status_code, 200)
+
+        locked = Activity.objects.create(
+            name='锁定活动', type=Activity.TYPE_LECTURE, venue=self.venue,
+            date=date(2027, 2, 1), start_time=time(9, 0), end_time=time(10, 0),
+            attendees=10, organizer=self.organizer, is_locked=True,
+        )
+        response = self.admin_client.post(f'/api/activities/{locked.id}/unlock/')
+        self.assertEqual(response.status_code, 200)
+
+        response = APIClient().post('/api/activities/', self._payload(), format='json')
+        self.assertEqual(response.status_code, 401)
+        non_admin = APIClient()
+        non_admin.force_authenticate(self.organizer)
+        self.assertEqual(
+            non_admin.post(f'/api/activities/{activity_id}/approve/', {}, format='json').status_code,
+            403,
+        )
+
+    def test_activity_equipment_crud_confirm_and_return(self):
+        activity = self._create(name='设备活动')
+        response = self.client.post('/api/activities-equipment/', {
+            'activity': activity['id'], 'equipment': self.equipment.id, 'quantity': 2,
+        }, format='json')
+        self.assertEqual(response.status_code, 201)
+        row_id = response.json()['data']['id']
+        self.assertEqual(self.client.get('/api/activities-equipment/').status_code, 200)
+        self.assertEqual(self.client.get(f'/api/activities-equipment/{row_id}/').status_code, 200)
+        response = self.client.patch(
+            f'/api/activities-equipment/{row_id}/', {'quantity': 3}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            self.client.post(f'/api/activities-equipment/{row_id}/confirm/').status_code, 200)
+        self.assertEqual(
+            self.client.post(f'/api/activities-equipment/{row_id}/return_equipment/').status_code, 200)
+        self.assertEqual(
+            self.client.delete(f'/api/activities-equipment/{row_id}/').status_code, 204)
+
+    def test_activity_search_by_venue_name(self):
+        activity = self._create(name='场地搜索活动')
+        Activity.objects.filter(pk=activity['id']).update(status=Activity.STATUS_APPROVED)
+        response = self.client.get('/api/activities/public/', {'search': '覆盖场地'})
+        self.assertEqual(response.status_code, 200)
+        ids = [row['id'] for row in response.json()['data']['results']]
+        self.assertIn(activity['id'], ids)
+
+    def test_conflict_logs_list_detail_and_resolve(self):
+        activity = self._create(name='裁决活动')
+        log = ConflictResolutionLog.objects.create(
+            activity_id=activity['id'], conflict_type='VENUE_OVERLAP', severity='ERROR',
+            resolution_result=ConflictResolutionLog.RESULT_PENDING_MANUAL,
+        )
+        self.assertEqual(self.admin_client.get('/api/conflict-logs/').status_code, 200)
+        self.assertEqual(
+            self.admin_client.get(f'/api/conflict-logs/{log.id}/').status_code, 200)
+        response = self.admin_client.post(
+            f'/api/conflict-logs/{log.id}/resolve/',
+            {'resolution_result': 'ALLOWED', 'reason': '测试裁决'}, format='json')
+        self.assertEqual(response.status_code, 200)
+        log.refresh_from_db()
+        self.assertEqual(log.resolution_result, ConflictResolutionLog.RESULT_ALLOWED)
+
+    def test_override_requires_reason(self):
+        activity = self._create(name='强制活动')
+        activity_id = activity['id']
+        Activity.objects.create(
+            name='已通过冲突', type=Activity.TYPE_LECTURE, venue=self.venue,
+            date=date(2027, 1, 10), start_time=time(14, 0), end_time=time(16, 0),
+            attendees=10, organizer=self.other, status=Activity.STATUS_APPROVED,
+        )
+        self.client.post(f'/api/activities/{activity_id}/submit/')
+        response = self.admin_client.post(
+            f'/api/activities/{activity_id}/override/', {'reason': '校级'}, format='json')
+        self.assertEqual(response.status_code, 200)

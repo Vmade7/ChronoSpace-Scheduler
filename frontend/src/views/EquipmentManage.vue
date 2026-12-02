@@ -5,6 +5,18 @@
       <el-button type="primary" @click="openDialog()"><el-icon><Plus /></el-icon> 新增设备</el-button>
     </div>
 
+    <div class="toolbar">
+      <el-input v-model="query.search" placeholder="搜索设备名称/编号/位置" clearable style="width: 240px" @keyup.enter="reload" @clear="reload" />
+      <el-select v-model="query.type" placeholder="设备类型" clearable style="width: 150px" @change="reload">
+        <el-option v-for="(t, k) in typeMap" :key="k" :label="t" :value="k" />
+      </el-select>
+      <el-select v-model="query.status" placeholder="状态" clearable style="width: 140px" @change="reload">
+        <el-option v-for="(t, k) in statusMap" :key="k" :label="t" :value="k" />
+      </el-select>
+      <el-button @click="reload"><el-icon><Search /></el-icon> 查询</el-button>
+      <el-button @click="reset">重置</el-button>
+    </div>
+
     <el-table :data="rows" v-loading="loading" border>
       <el-table-column prop="name" label="名称" width="160" />
       <el-table-column prop="code" label="编号" width="100" />
@@ -30,7 +42,7 @@
     </el-table>
 
     <div class="pagination-wrap">
-      <el-pagination v-model:current-page="page" v-model:page-size="pageSize" :total="total"
+      <el-pagination v-model:current-page="query.page" v-model:page-size="query.page_size" :total="total"
         layout="total, prev, pager, next" @current-change="load" />
     </div>
 
@@ -66,10 +78,10 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import * as api from '../api'
 
 const typeMap = { PROJECTOR: '投影仪', SOUND_SYSTEM: '音响系统', MICROPHONE: '麦克风', COMPUTER: '电脑', OTHER: '其他' }
+const statusMap = { AVAILABLE: '可用', MAINTENANCE: '维护中', LOST: '丢失' }
 const rows = ref([])
 const total = ref(0)
-const page = ref(1)
-const pageSize = ref(10)
+const query = reactive({ search: '', type: '', status: '', page: 1, page_size: 10 })
 const loading = ref(false)
 const dialogVisible = ref(false)
 const formRef = ref()
@@ -79,10 +91,20 @@ const rules = { name: [{ required: true, message: '请输入名称', trigger: 'b
 async function load() {
   loading.value = true
   try {
-    const data = await api.getEquipment({ page: page.value, page_size: pageSize.value })
+    const params = { page: query.page, page_size: query.page_size }
+    if (query.search) params.search = query.search
+    if (query.type) params.type = query.type
+    if (query.status) params.status = query.status
+    const data = await api.getEquipment(params)
     rows.value = data.results
     total.value = data.count
   } finally { loading.value = false }
+}
+
+function reload() { query.page = 1; load() }
+function reset() {
+  Object.assign(query, { search: '', type: '', status: '', page: 1 })
+  load()
 }
 
 function openDialog(row) {

@@ -37,19 +37,11 @@
           <span v-else class="muted">未授权</span>
         </template>
       </el-table-column>
-      <el-table-column label="状态" width="90">
-        <template #default="{ row }">
-          <el-tag :type="row.is_active ? 'success' : 'danger'" size="small">{{ row.is_active ? '正常' : '禁用' }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="300" fixed="right">
+      <el-table-column label="操作" width="260" fixed="right">
         <template #default="{ row }">
           <el-button v-if="!row.is_organizer && row.role !== 'ADMIN'" size="small" type="primary" plain @click="onGrant(row)">授予组织权限</el-button>
           <el-button v-if="row.is_organizer && row.role !== 'ADMIN'" size="small" type="warning" plain @click="onRevoke(row)">撤销组织权限</el-button>
           <el-button size="small" @click="onResetPwd(row)">重置密码</el-button>
-          <el-button size="small" :type="row.is_active ? 'danger' : 'success'" @click="onToggleActive(row)">
-            {{ row.is_active ? '禁用' : '启用' }}
-          </el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -127,11 +119,6 @@ async function onResetPwd(row) {
   })
   await api.resetUserPassword(row.id, value)
   ElMessage.success('密码已重置')
-}
-async function onToggleActive(row) {
-  await api.toggleUserActive(row.id)
-  ElMessage.success(row.is_active ? '已禁用' : '已启用')
-  load()
 }
 async function onImport(options) {
   const res = await api.importLedger(options.file)

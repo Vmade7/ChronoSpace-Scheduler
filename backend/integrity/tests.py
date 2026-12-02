@@ -41,3 +41,49 @@ class IntegrityPermissionTests(TestCase):
             'activity_id': self.activity.id,
         }, format='json')
         self.assertEqual(response.status_code, 200)
+
+
+class IntegrityApiCoverageTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            username='integrity_admin', password='pass1234',
+            role=User.ROLE_ADMIN, name='诚信管理员',
+        )
+        self.owner = User.objects.create_user(
+            username='integrity_owner', password='pass1234',
+            role=User.ROLE_STUDENT, name='诚信组织者',
+        )
+        OrganizerGrant.objects.create(
+            user=self.owner, status=OrganizerGrant.STATUS_APPROVED,
+            granted_by=self.admin, reason='测试',
+        )
+        self.venue = Venue.objects.create(name='诚信场地', code='INT-V1', capacity=50)
+        self.activity = Activity.objects.create(
+            name='诚信活动', type=Activity.TYPE_LECTURE, venue=self.venue,
+            date=date(2027, 3, 1), start_time=time(9, 0), end_time=time(11, 0),
+            attendees=10, organizer=self.owner, status=Activity.STATUS_APPROVED,
+        )
+        self.owner_client = APIClient()
+        self.owner_client.force_authenticate(self.owner)
+        self.admin_client = APIClient()
+        self.admin_client.force_authenticate(self.admin)
+
+    def test_usage_confirm_no_show_and_logs(self):
+        response = self.owner_client.post('/api/usage/confirm/', {
+            'activity_id': self.activity.id,
+        }, format='json')
+        self.assertEqual(response.status_code, 200)
+        response = self.owner_client.get('/api/usage-logs/')
+        self.assertEqual(response.status_code, 200)
+        log_id = response.json()['data']['results'][0]['id']
+        response = self.owner_client.get('/api/usage-logs/', {'search': '诚信活动'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['data']['count'], 1)
+        self.assertEqual(self.owner_client.get(f'/api/usage-logs/{log_id}/').status_code, 200)
+
+        self.activity.status = Activity.STATUS_APPROVED
+        self.activity.save(update_fields=['status'])
+        response = self.admin_client.post('/api/usage/no-show/', {
+            'activity_id': self.activity.id, 'no_show_reason': '未到场',
+        }, format='json')
+        self.assertEqual(response.status_code, 200)

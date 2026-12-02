@@ -9,10 +9,6 @@
               <el-avatar :size="80" :src="profile.avatar">{{ auth.displayName.charAt(0) }}</el-avatar>
               <div class="avatar-tip">点击更换头像</div>
             </el-upload>
-            <div class="integrity">
-              我的诚信分：<b class="score">{{ integrity }}</b>
-              <el-rate :model-value="Math.round(integrity / 20)" disabled />
-            </div>
           </div>
 
           <el-form :model="profile" label-width="90px" style="margin-top: 16px">
@@ -62,7 +58,6 @@ import * as api from '../api'
 
 const auth = useAuthStore()
 const profile = reactive({ name: '', phone: '', email: '', department: '', avatar: '' })
-const integrity = ref(100)
 const pwdRef = ref()
 const pwdForm = reactive({ old_password: '', new_password: '', confirm: '' })
 const pwdRules = {
@@ -77,10 +72,6 @@ async function load() {
     name: user.name, phone: user.phone, email: user.email,
     department: user.department, avatar: user.avatar || '',
   })
-  try {
-    const rec = await api.getIntegrity(auth.user?.id)
-    integrity.value = rec.integrity_score
-  } catch (e) { /* ignore */ }
 }
 
 async function doUploadAvatar(options) {
@@ -112,6 +103,4 @@ onMounted(load)
 <style scoped>
 .avatar-wrap { display: flex; align-items: center; gap: 24px; }
 .avatar-tip { font-size: 12px; color: #909399; margin-top: 6px; text-align: center; }
-.integrity { text-align: center; }
-.score { font-size: 28px; color: #ffa500; }
 </style>

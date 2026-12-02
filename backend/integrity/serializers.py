@@ -1,15 +1,6 @@
 from rest_framework import serializers
 
-from integrity.models import OrgIntegrityRecord, VenueUsageLog
-
-
-class OrgIntegrityRecordSerializer(serializers.ModelSerializer):
-    organizer_name = serializers.CharField(source='organizer.name', read_only=True)
-    organizer_username = serializers.CharField(source='organizer.username', read_only=True)
-
-    class Meta:
-        model = OrgIntegrityRecord
-        fields = '__all__'
+from integrity.models import VenueUsageLog
 
 
 class VenueUsageLogSerializer(serializers.ModelSerializer):
