@@ -18,11 +18,6 @@
         <p class="eyebrow">TIME × SPACE</p>
         <h1>让每一段时间<br />都有合适的空间。</h1>
         <p class="visual-desc">面向校园有限资源的时间—空间协同调度平台</p>
-        <div class="visual-tags">
-          <span>冲突检测</span>
-          <span>资源调度</span>
-          <span>数据治理</span>
-        </div>
       </div>
     </section>
 
@@ -43,8 +38,7 @@
           </el-form-item>
           <el-form-item class="submit-item">
             <el-button type="primary" class="submit-btn" :loading="loading" @click="onSubmit">
-              进入时空调度台
-              <el-icon class="submit-arrow"><Right /></el-icon>
+              登录
             </el-button>
           </el-form-item>
         </el-form>
@@ -88,7 +82,7 @@
 import { ref, reactive } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { User, Lock, Right } from '@element-plus/icons-vue'
+import { User, Lock } from '@element-plus/icons-vue'
 import { useAuthStore } from '../stores/auth'
 import AuthArtwork from '../components/AuthArtwork.vue'
 import * as api from '../api'
@@ -146,7 +140,9 @@ async function onSubmit() {
 
 <style scoped>
 .login-page {
-  min-height: 100vh;
+  height: 100vh;
+  min-height: 620px;
+  overflow: hidden;
   display: grid;
   grid-template-columns: minmax(0, 1.12fr) minmax(420px, .88fr);
   background: #f4f0e7;
@@ -156,7 +152,8 @@ async function onSubmit() {
 .visual-panel {
   position: relative;
   overflow: hidden;
-  padding: 42px 54px 34px;
+  min-height: 0;
+  padding: 38px 54px 30px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -198,8 +195,9 @@ async function onSubmit() {
 .visual-art {
   position: relative;
   z-index: 1;
-  width: min(100%, 540px);
-  margin: -6px auto -22px;
+  width: min(100%, 500px);
+  max-height: 48vh;
+  margin: -4px auto -18px;
   align-self: center;
 }
 
@@ -207,18 +205,13 @@ async function onSubmit() {
 .eyebrow { font-size: 10px; letter-spacing: .28em; color: #f5a623; font-weight: 700; margin: 0 0 12px; }
 .visual-copy h1 { font-size: clamp(28px, 3vw, 42px); line-height: 1.24; letter-spacing: -.03em; margin: 0; color: #fff; font-weight: 700; }
 .visual-desc { margin: 14px 0 0; font-size: 13px; line-height: 1.8; color: #aebdd0; }
-.visual-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
-.visual-tags span {
-  font-size: 11px; color: #e8eef6; padding: 6px 10px;
-  border: 1px solid rgba(203, 216, 232, .2); border-radius: 999px;
-  background: rgba(255, 255, 255, .035);
-}
 
 /* ---------- right form ---------- */
 .form-panel {
   position: relative;
+  min-height: 0;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  padding: 44px 28px 28px;
+  padding: 28px 28px 20px;
   background:
     radial-gradient(420px 260px at 10% 0%, rgba(245, 166, 35, .12), transparent 70%),
     #f4f0e7;
@@ -261,7 +254,6 @@ async function onSubmit() {
   box-shadow: 0 10px 24px rgba(217, 119, 6, .22);
 }
 .submit-btn:hover { background: linear-gradient(135deg, #ffb84d, #e57714); }
-.submit-arrow { margin-left: 6px; }
 
 .login-footer { display: flex; justify-content: center; align-items: center; gap: 9px; font-size: 13px; margin: 6px 0 16px; }
 .footer-dot { color: #cbd5e1; }
@@ -275,9 +267,18 @@ async function onSubmit() {
 .page-note { margin: 18px 0 0; font-size: 11px; letter-spacing: .03em; color: #a89f91; }
 
 @media (max-width: 960px) {
-  .login-page { display: block; }
+  .login-page { display: block; height: auto; min-height: 100vh; overflow: auto; }
   .visual-panel { display: none; }
   .form-panel { min-height: 100vh; padding: 28px 18px; }
   .login-card { padding: 30px 24px 24px; }
+}
+
+@media (max-height: 760px) and (min-width: 961px) {
+  .visual-panel { padding-top: 26px; padding-bottom: 22px; }
+  .visual-art { max-height: 38vh; margin-bottom: -8px; }
+  .visual-copy h1 { font-size: 30px; }
+  .login-card { padding: 26px 34px 22px; }
+  .login-heading { margin-bottom: 18px; }
+  .page-note { margin-top: 12px; }
 }
 </style>
