@@ -26,7 +26,7 @@
       <el-table-column prop="attendees" label="人数" width="70" />
       <el-table-column label="操作" width="200" fixed="right">
         <template #default="{ row }">
-          <el-button size="small" @click="$router.push(`/activities/${row.id}`)">详情</el-button>
+          <el-button size="small" @click="$router.push({ path: `/activities/${row.id}`, query: { from: 'approval' } })">详情</el-button>
           <template v-if="row.status === 'PENDING'">
             <el-button size="small" type="primary" @click="openApproval(row)">审批</el-button>
             <el-button size="small" type="danger" @click="doReject(row)">驳回</el-button>

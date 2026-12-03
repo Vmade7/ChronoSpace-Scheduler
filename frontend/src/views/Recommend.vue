@@ -147,6 +147,7 @@ function adopt(r) {
       date: r.date,
       start: r.start_time,
       end: r.end_time,
+      attendees: form.attendees,
     },
   })
 }

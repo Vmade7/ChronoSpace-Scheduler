@@ -402,7 +402,7 @@ cd backend
 DB_ENGINE=sqlite python manage.py test
 ```
 
-当前共 49 个测试，覆盖范围包括：
+当前共 53 个测试，覆盖范围包括：
 
 - 健康检查、文件上传；
 - 注册/登录/刷新/退出/改密/邮箱激活/找回密码；

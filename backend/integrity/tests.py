@@ -68,6 +68,14 @@ class IntegrityApiCoverageTests(TestCase):
         self.admin_client = APIClient()
         self.admin_client.force_authenticate(self.admin)
 
+    def test_confirm_usage_sets_activity_in_progress(self):
+        response = self.owner_client.post('/api/usage/confirm/', {
+            'activity_id': self.activity.id,
+        }, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.activity.refresh_from_db()
+        self.assertEqual(self.activity.status, Activity.STATUS_IN_PROGRESS)
+
     def test_usage_confirm_no_show_and_logs(self):
         response = self.owner_client.post('/api/usage/confirm/', {
             'activity_id': self.activity.id,

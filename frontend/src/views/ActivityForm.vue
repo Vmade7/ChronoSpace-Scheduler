@@ -274,6 +274,13 @@ onMounted(async () => {
       contact_name: activity.contact_name, contact_phone: activity.contact_phone,
       credit_hours: Number(activity.credit_hours || 0),
     })
+  } else {
+    const q = route.query
+    if (q.venue) form.venue = Number(q.venue)
+    if (q.date) form.date = q.date
+    if (q.start) form.start_time = q.start
+    if (q.end) form.end_time = q.end
+    if (q.attendees) form.attendees = Math.max(1, Number(q.attendees))
   }
 })
 </script>

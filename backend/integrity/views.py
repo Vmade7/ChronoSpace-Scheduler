@@ -6,6 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from activities.models import Activity
+from activities.services import transition
 from integrity.models import VenueUsageLog
 from integrity.serializers import VenueUsageLogSerializer, UsageConfirmSerializer
 
@@ -36,7 +37,15 @@ class UsageConfirmView(APIView):
             return Response({'detail': '该活动已标记为爽约'}, status=status.HTTP_400_BAD_REQUEST)
         log.status = VenueUsageLog.STATUS_CONFIRMED
         log.confirmed_at = timezone.now()
+        log.actual_start_time = timezone.now()
         log.save()
+
+        # 组织者确认使用后，活动进入“进行中”
+        if activity.status == Activity.STATUS_APPROVED:
+            ok, msg = transition(activity, Activity.STATUS_IN_PROGRESS, request.user.username)
+            if not ok:
+                return Response({'detail': msg}, status=status.HTTP_400_BAD_REQUEST)
+
         return Response(VenueUsageLogSerializer(log).data)
 
 

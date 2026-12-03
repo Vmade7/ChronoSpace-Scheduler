@@ -8,6 +8,7 @@
 本文件只保留状态机与编辑/删除守卫，避免业务逻辑散落在视图里。
 """
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from activities.conflicts import (  # noqa: F401  (re-export for backward compatibility)
@@ -19,7 +20,7 @@ from activities.conflicts import (  # noqa: F401  (re-export for backward compat
     log_conflicts,
     time_overlaps,
 )
-from activities.models import Activity, ActivityStateHistory
+from activities.models import Activity, ActivityEquipment, ActivityStateHistory
 from audit.services import log as audit_log
 
 # 状态 -> 审计操作类型映射
@@ -42,6 +43,9 @@ VALID_TRANSITIONS = {
     (Activity.STATUS_PENDING, Activity.STATUS_WITHDRAWN),   # 待审批 -> 撤回
     (Activity.STATUS_PENDING, Activity.STATUS_CANCELLED),   # 待审批 -> 取消
     (Activity.STATUS_APPROVED, Activity.STATUS_CANCELLED),  # 已通过 -> 取消
+    (Activity.STATUS_APPROVED, Activity.STATUS_IN_PROGRESS),  # 已通过 -> 进行中（确认使用后开始）
+    (Activity.STATUS_APPROVED, Activity.STATUS_ENDED),      # 已通过 -> 已结束（到结束时间未确认使用，自动完结）
+    (Activity.STATUS_IN_PROGRESS, Activity.STATUS_ENDED),   # 进行中 -> 已结束（到结束时间自动完结）
     (Activity.STATUS_REJECTED, Activity.STATUS_DRAFT),      # 已驳回 -> 回到草稿修改
 }
 
@@ -107,3 +111,60 @@ def transition(activity: Activity, to_status: str, operator: str, remark: str = 
         after={'status': to_status},
     )
     return True, f'活动状态已从【{from_status}】变更为【{to_status}】'
+
+
+@transaction.atomic
+def release_confirmed_equipment(activity):
+    """活动取消/完结时归还未归还的设备，恢复库存，避免库存永久占用。"""
+    from resources.models import Equipment
+
+    rows = ActivityEquipment.objects.select_for_update().filter(
+        activity=activity, status=ActivityEquipment.STATUS_CONFIRMED,
+    )
+    for row in rows:
+        equipment = Equipment.objects.select_for_update().get(pk=row.equipment_id)
+        equipment.available_count = min(
+            equipment.total_count, equipment.available_count + row.quantity,
+        )
+        equipment.save(update_fields=['available_count', 'updated_at'])
+        row.status = ActivityEquipment.STATUS_RETURNED
+        row.save(update_fields=['status', 'updated_at'])
+
+
+def auto_complete_due_activities(now=None):
+    """到结束时间后自动完结并释放资源：
+    - 进行中 -> 已结束（正常完成，归还设备）；
+    - 已通过但到点未确认使用 -> 已结束并标记爽约（归还设备）。
+
+    返回本次完结的活动数量。可被管理命令（cron）或读取活动列表时惰性触发。
+    """
+    from integrity.models import VenueUsageLog
+
+    now = now or timezone.now()
+    today = now.date()
+    now_time = now.time()
+
+    qs = Activity.objects.filter(
+        status__in=[Activity.STATUS_IN_PROGRESS, Activity.STATUS_APPROVED],
+    ).filter(
+        Q(date__lt=today) | (Q(date=today) & Q(end_time__lte=now_time))
+    )
+
+    completed = 0
+    for activity in qs:
+        if activity.status == Activity.STATUS_APPROVED and activity.venue_id:
+            # 已通过但到结束时间仍未确认使用 -> 自动标记爽约
+            log, _ = VenueUsageLog.objects.get_or_create(
+                activity=activity,
+                defaults={'venue': activity.venue, 'organizer': activity.organizer},
+            )
+            if log.status == VenueUsageLog.STATUS_PENDING:
+                log.status = VenueUsageLog.STATUS_NO_SHOW
+                log.no_show_reason = '超时未确认使用'
+                log.save(update_fields=['status', 'no_show_reason', 'updated_at'])
+
+        ok, _ = transition(activity, Activity.STATUS_ENDED, '系统')
+        if ok:
+            release_confirmed_equipment(activity)
+            completed += 1
+    return completed

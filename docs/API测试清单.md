@@ -7,7 +7,7 @@ cd backend
 DB_ENGINE=sqlite python manage.py test -v 2
 ```
 
-当前共 49 个测试，全部通过。对应测试文件：
+当前共 53 个测试，全部通过。对应测试文件：
 
 | 模块 | 测试文件 |
 |---|---|

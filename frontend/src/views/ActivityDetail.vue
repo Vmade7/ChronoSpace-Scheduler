@@ -24,12 +24,18 @@
           </el-descriptions>
 
           <div class="action-bar">
-            <el-button v-if="['DRAFT','REJECTED'].includes(activity.status) && isOwner" type="success" @click="doAction('submit')">提交审核</el-button>
-            <el-button v-if="activity.status === 'PENDING' && isOwner" type="warning" @click="doAction('withdraw')">撤回</el-button>
-            <el-button v-if="['DRAFT','PENDING','APPROVED'].includes(activity.status) && (isOwner || isAdmin)" type="danger" @click="doAction('cancel')">取消</el-button>
-            <template v-if="isAdmin">
-              <el-button v-if="activity.status === 'PENDING'" type="primary" @click="doAction('approve')">通过</el-button>
-              <el-button v-if="activity.status === 'PENDING'" type="danger" plain @click="doAction('reject')">驳回</el-button>
+            <template v-if="isApprovalMode && isAdmin && activity.status === 'PENDING'">
+              <el-button type="primary" @click="doAction('approve')">通过</el-button>
+              <el-button type="danger" plain @click="doAction('reject')">驳回</el-button>
+            </template>
+            <template v-else>
+              <el-button v-if="['DRAFT','REJECTED'].includes(activity.status) && isOwner" type="success" @click="doAction('submit')">提交审核</el-button>
+              <el-button v-if="activity.status === 'PENDING' && isOwner" type="warning" @click="doAction('withdraw')">撤回</el-button>
+              <el-button v-if="['DRAFT','PENDING','APPROVED'].includes(activity.status) && (isOwner || isAdmin)" type="danger" @click="doAction('cancel')">取消</el-button>
+              <template v-if="isAdmin">
+                <el-button v-if="activity.status === 'PENDING'" type="primary" @click="doAction('approve')">通过</el-button>
+                <el-button v-if="activity.status === 'PENDING'" type="danger" plain @click="doAction('reject')">驳回</el-button>
+              </template>
             </template>
           </div>
         </el-card>
@@ -109,6 +115,7 @@ function statusType(s) {
 function aeStatus(s) { return aeStatusMap[s] || s }
 
 const isOwner = computed(() => activity.value?.organizer === auth.user?.id)
+const isApprovalMode = computed(() => route.query.from === 'approval')
 const renderedDesc = computed(() => marked.parse(activity.value?.description || '暂无描述'))
 
 async function load() {
