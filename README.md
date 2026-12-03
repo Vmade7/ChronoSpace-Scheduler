@@ -179,7 +179,6 @@ npm run dev
 |---|---|---:|
 | `db` | MySQL 8.0 | 3306 |
 | `minio` | MinIO 对象存储 | 9000/9001 |
-| `minio-init` | 创建 bucket 并设置公共读 | 无 |
 | `backend` | Django + Gunicorn | 8000 |
 | `frontend` | Vue 静态资源 + Nginx 反向代理 | 8080 |
 
@@ -288,14 +287,14 @@ MINIO_CONSOLE_PORT=9001
 - `MINIO_ENDPOINT=http://minio:9000`（后端访问）
 - `MINIO_PUBLIC_URL=http://localhost:9000`（浏览器访问；部署到服务器时改成服务器域名/IP）
 
-`minio-init` 启动时会：
+后端启动时会执行 `python manage.py init_minio`，由 Django 调用 MinIO API：
 
-```bash
-mc mb -p local/campus-media
-mc anonymous set download local/campus-media
+```text
+创建 campus-media bucket
+设置匿名只读策略
 ```
 
-后端通过 `django-storages` 的 S3 后端写入 MinIO，上传接口返回 MinIO 公网 URL。
+不需要额外拉取 `minio/mc` 镜像。后端通过 `django-storages` 的 S3 后端写入 MinIO，上传接口返回 MinIO 公网 URL。
 
 ### 7.3 本地回退
 
@@ -402,7 +401,7 @@ cd backend
 DB_ENGINE=sqlite python manage.py test
 ```
 
-当前共 49 个测试，覆盖范围包括：
+当前共 53 个测试，覆盖范围包括：
 
 - 健康检查、文件上传；
 - 注册/登录/刷新/退出/改密/邮箱激活/找回密码；
@@ -430,7 +429,7 @@ DB_ENGINE=sqlite python manage.py test
 
 - 确认 `MINIO_PUBLIC_URL` 是浏览器可访问的地址；
 - 部署在服务器时不能继续用 `localhost`，要改成服务器 IP/域名；
-- 确认 `minio-init` 已成功执行 `mc anonymous set download`。
+- 查看后端日志里 `MinIO bucket 已就绪：campus-media` 是否出现；确认 `MINIO_PUBLIC_URL` 可访问。
 
 ### 4）修改管理员密码不生效
 

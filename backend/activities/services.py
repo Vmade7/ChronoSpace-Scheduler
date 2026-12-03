@@ -19,7 +19,7 @@ from activities.conflicts import (  # noqa: F401  (re-export for backward compat
     log_conflicts,
     time_overlaps,
 )
-from activities.models import Activity, ActivityStateHistory
+from activities.models import Activity, ActivityEquipment, ActivityStateHistory
 from audit.services import log as audit_log
 
 # 状态 -> 审计操作类型映射
@@ -107,3 +107,21 @@ def transition(activity: Activity, to_status: str, operator: str, remark: str = 
         after={'status': to_status},
     )
     return True, f'活动状态已从【{from_status}】变更为【{to_status}】'
+
+
+@transaction.atomic
+def release_confirmed_equipment(activity):
+    """活动取消时归还未归还的设备，恢复库存，避免库存永久占用。"""
+    from resources.models import Equipment
+
+    rows = ActivityEquipment.objects.select_for_update().filter(
+        activity=activity, status=ActivityEquipment.STATUS_CONFIRMED,
+    )
+    for row in rows:
+        equipment = Equipment.objects.select_for_update().get(pk=row.equipment_id)
+        equipment.available_count = min(
+            equipment.total_count, equipment.available_count + row.quantity,
+        )
+        equipment.save(update_fields=['available_count', 'updated_at'])
+        row.status = ActivityEquipment.STATUS_RETURNED
+        row.save(update_fields=['status', 'updated_at'])

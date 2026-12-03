@@ -4,6 +4,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from activities.models import Activity, ActivityEquipment, ConflictResolutionLog
+from integrity.models import VenueUsageLog
 from users.models import OrganizerGrant
 from resources.models import Equipment, Venue
 from users.models import User
@@ -298,6 +299,57 @@ class ActivityApiCoverageTests(TestCase):
             403,
         )
 
+    def test_equipment_cannot_be_confirmed_before_approval(self):
+        activity = self._create(name='未审批设备活动')
+        response = self.client.post('/api/activities-equipment/', {
+            'activity': activity['id'], 'equipment': self.equipment.id, 'quantity': 1,
+        }, format='json')
+        row_id = response.json()['data']['id']
+        response = self.client.post(f'/api/activities-equipment/{row_id}/confirm/')
+        self.assertEqual(response.status_code, 400)
+
+    def test_approval_creates_pending_usage_log(self):
+        activity = self._create(name='待使用活动')
+        activity_id = activity['id']
+        self.client.post(f'/api/activities/{activity_id}/submit/')
+        response = self.admin_client.post(
+            f'/api/activities/{activity_id}/approve/', {'remark': ''}, format='json')
+        self.assertEqual(response.status_code, 200)
+        log = VenueUsageLog.objects.get(activity_id=activity_id)
+        self.assertEqual(log.status, VenueUsageLog.STATUS_PENDING)
+
+    def test_cancel_returns_confirmed_equipment(self):
+        activity = self._create(name='取消归还活动')
+        response = self.client.post('/api/activities-equipment/', {
+            'activity': activity['id'], 'equipment': self.equipment.id, 'quantity': 3,
+        }, format='json')
+        row_id = response.json()['data']['id']
+        Activity.objects.filter(pk=activity['id']).update(status=Activity.STATUS_APPROVED)
+        self.client.post(f'/api/activities-equipment/{row_id}/confirm/')
+        self.equipment.refresh_from_db()
+        self.assertEqual(self.equipment.available_count, 7)
+
+        response = self.client.post(f'/api/activities/{activity["id"]}/cancel/')
+        self.assertEqual(response.status_code, 200)
+        self.equipment.refresh_from_db()
+        self.assertEqual(self.equipment.available_count, 10)
+        self.assertEqual(
+            ActivityEquipment.objects.get(pk=row_id).status,
+            ActivityEquipment.STATUS_RETURNED,
+        )
+
+    def test_confirmed_equipment_cannot_be_patched(self):
+        activity = self._create(name='设备锁定活动')
+        response = self.client.post('/api/activities-equipment/', {
+            'activity': activity['id'], 'equipment': self.equipment.id, 'quantity': 2,
+        }, format='json')
+        row_id = response.json()['data']['id']
+        Activity.objects.filter(pk=activity['id']).update(status=Activity.STATUS_APPROVED)
+        self.client.post(f'/api/activities-equipment/{row_id}/confirm/')
+        response = self.client.patch(
+            f'/api/activities-equipment/{row_id}/', {'quantity': 5}, format='json')
+        self.assertEqual(response.status_code, 400)
+
     def test_activity_equipment_crud_confirm_and_return(self):
         activity = self._create(name='设备活动')
         response = self.client.post('/api/activities-equipment/', {
@@ -310,6 +362,7 @@ class ActivityApiCoverageTests(TestCase):
         response = self.client.patch(
             f'/api/activities-equipment/{row_id}/', {'quantity': 3}, format='json')
         self.assertEqual(response.status_code, 200)
+        Activity.objects.filter(pk=activity['id']).update(status=Activity.STATUS_APPROVED)
         self.assertEqual(
             self.client.post(f'/api/activities-equipment/{row_id}/confirm/').status_code, 200)
         self.assertEqual(

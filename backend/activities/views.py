@@ -24,9 +24,10 @@ from activities.serializers import (
     ConflictResolutionLogSerializer, OverrideConflictSerializer,
     ResolveConflictSerializer,
 )
-from activities.services import can_delete, can_edit, transition
+from activities.services import can_delete, can_edit, release_confirmed_equipment, transition
 from audit.services import log as audit_log
 from common.permissions import IsAdminUser, IsOrganizerOrAdmin
+from integrity.services import ensure_usage_log
 from notifications.models import notify
 from resources.models import Equipment
 
@@ -206,6 +207,7 @@ class ActivityViewSet(viewsets.ModelViewSet):
             return Response({'detail': msg}, status=status.HTTP_400_BAD_REQUEST)
         activity.approval_remark = remark
         activity.save(update_fields=['approval_remark', 'updated_at'])
+        ensure_usage_log(activity)
         notify(activity.organizer, 'APPROVAL', '活动审批通过', f'您的活动「{activity.name}」已审批通过')
         warnings = [c for c in details if c['severity'] == 'WARNING' and not c.get('resolved')]
         return Response({'message': msg, 'warnings': warnings})
@@ -290,6 +292,7 @@ class ActivityViewSet(viewsets.ModelViewSet):
         ok, msg = transition(activity, Activity.STATUS_CANCELLED, request.user.username)
         if not ok:
             return Response({'detail': msg}, status=status.HTTP_400_BAD_REQUEST)
+        release_confirmed_equipment(activity)
         return Response({'message': msg})
 
     @action(detail=True, methods=['post'], permission_classes=[IsAdminUser])
@@ -410,11 +413,17 @@ class ActivityEquipmentViewSet(viewsets.ModelViewSet):
         new_activity = serializer.validated_data.get('activity', current.activity)
         if not (_is_manager(self.request.user, current.activity) and _is_manager(self.request.user, new_activity)):
             raise PermissionDenied('只能调整自己活动的设备')
+        if current.status != ActivityEquipment.STATUS_PENDING:
+            raise ValidationError({'detail': '已出库或已归还的设备不能直接修改，请先归还后重新绑定'})
+        if not can_edit(current.activity):
+            raise ValidationError({'detail': '活动当前状态不允许调整设备'})
         serializer.save()
 
     def perform_destroy(self, instance):
         if not _is_manager(self.request.user, instance.activity):
             raise PermissionDenied('只能删除自己活动的设备')
+        if instance.status == ActivityEquipment.STATUS_CONFIRMED:
+            raise ValidationError({'detail': '已出库的设备不能直接删除，请先归还'})
         instance.delete()
 
     @action(detail=True, methods=['post'])
@@ -425,8 +434,8 @@ class ActivityEquipmentViewSet(viewsets.ModelViewSet):
             raise PermissionDenied('只能确认自己活动的设备')
         if ae.status != ActivityEquipment.STATUS_PENDING:
             return Response({'detail': '只有待确认状态的设备才能出库'}, status=status.HTTP_400_BAD_REQUEST)
-        if ae.activity.status in (Activity.STATUS_CANCELLED, Activity.STATUS_REJECTED, Activity.STATUS_WITHDRAWN):
-            return Response({'detail': '活动已取消/驳回/撤回，不能出库设备'}, status=status.HTTP_400_BAD_REQUEST)
+        if ae.activity.status not in (Activity.STATUS_APPROVED, Activity.STATUS_IN_PROGRESS):
+            return Response({'detail': '活动尚未审批通过，不能出库设备'}, status=status.HTTP_400_BAD_REQUEST)
 
         with transaction.atomic():
             equipment = Equipment.objects.select_for_update().get(pk=ae.equipment_id)
