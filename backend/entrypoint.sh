@@ -4,6 +4,11 @@ set -e
 echo "[entrypoint] waiting for database..."
 python manage.py wait_for_db
 
+if [ "${USE_MINIO:-0}" = "1" ]; then
+  echo "[entrypoint] initializing MinIO..."
+  python manage.py init_minio
+fi
+
 echo "[entrypoint] applying migrations..."
 python manage.py migrate --noinput
 

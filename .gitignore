@@ -6,6 +6,7 @@ backend/media/
 backend/staticfiles/*
 !backend/staticfiles/.gitkeep
 backend/.env
+.env
 
 # Node / Vue
 frontend/node_modules/
