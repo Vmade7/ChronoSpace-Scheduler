@@ -2,6 +2,19 @@ import axios from 'axios'
 import { ElMessage } from 'element-plus'
 import router from '../router'
 
+function firstErrorMessage(data) {
+  if (!data) return ''
+  if (typeof data === 'string') return data
+  if (Array.isArray(data)) return firstErrorMessage(data[0])
+  if (typeof data === 'object') {
+    for (const value of Object.values(data)) {
+      const message = firstErrorMessage(value)
+      if (message) return message
+    }
+  }
+  return ''
+}
+
 // 统一 axios 实例：baseURL=/api，通过 vite 代理转发到 Django
 const request = axios.create({
   baseURL: '/api',
@@ -30,8 +43,9 @@ request.interceptors.response.use(
       if (res.code === 0) {
         return res.data
       }
-      ElMessage.error(typeof res.message === 'string' ? res.message : '请求失败')
-      return Promise.reject(new Error(res.message))
+      const message = firstErrorMessage(res.data) || (typeof res.message === 'string' ? res.message : '请求失败')
+      ElMessage.error(message)
+      return Promise.reject(new Error(message))
     }
     // 兼容无统一包裹的响应
     return res
@@ -47,7 +61,8 @@ request.interceptors.response.use(
         router.push('/login')
       }
     } else {
-      const msg = error.response?.data?.message || error.message || '网络错误'
+      const payload = error.response?.data
+      const msg = firstErrorMessage(payload?.data) || payload?.message || error.message || '网络错误'
       ElMessage.error(typeof msg === 'string' ? msg : JSON.stringify(msg))
     }
     return Promise.reject(error)

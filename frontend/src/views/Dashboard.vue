@@ -12,7 +12,7 @@
 
     <!-- 统计卡片 -->
     <el-row :gutter="16">
-      <el-col :span="6" v-for="card in cards" :key="card.label">
+      <el-col :span="isAdmin ? 8 : 12" v-for="card in cards" :key="card.label">
         <el-card class="stat-card" shadow="hover">
           <div class="stat-body">
             <el-icon :size="40" :color="card.color"><component :is="card.icon" /></el-icon>
@@ -38,7 +38,7 @@
     </el-card>
 
     <el-row :gutter="16">
-      <el-col :span="14">
+      <el-col :span="isAdmin ? 14 : 24">
         <el-card shadow="never">
           <template #header>最近活动</template>
           <el-table :data="recentActivities" size="small">

@@ -115,11 +115,7 @@ def transition(activity: Activity, to_status: str, operator: str, remark: str = 
 
 @transaction.atomic
 def release_confirmed_equipment(activity):
-<<<<<<< HEAD
     """活动取消/完结时归还未归还的设备，恢复库存，避免库存永久占用。"""
-=======
-    """活动取消时归还未归还的设备，恢复库存，避免库存永久占用。"""
->>>>>>> 32395fe0f848b54dd82635f5e16462687eaa30f9
     from resources.models import Equipment
 
     rows = ActivityEquipment.objects.select_for_update().filter(
@@ -133,9 +129,6 @@ def release_confirmed_equipment(activity):
         equipment.save(update_fields=['available_count', 'updated_at'])
         row.status = ActivityEquipment.STATUS_RETURNED
         row.save(update_fields=['status', 'updated_at'])
-<<<<<<< HEAD
-
-
 def auto_complete_due_activities(now=None):
     """到结束时间后自动完结并释放资源：
     - 进行中 -> 已结束（正常完成，归还设备）；
@@ -173,5 +166,3 @@ def auto_complete_due_activities(now=None):
             release_confirmed_equipment(activity)
             completed += 1
     return completed
-=======
->>>>>>> 32395fe0f848b54dd82635f5e16462687eaa30f9

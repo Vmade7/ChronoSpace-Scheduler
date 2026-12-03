@@ -339,24 +339,41 @@ class LedgerImportView(APIView):
 
         filename = uploaded.name.lower()
         try:
+            header_index = 0
             if filename.endswith('.csv'):
-                rows = list(csv.DictReader(io.TextIOWrapper(uploaded.file, encoding='utf-8-sig')))
+                raw_rows = list(csv.reader(io.TextIOWrapper(uploaded.file, encoding='utf-8-sig')))
             elif filename.endswith('.xlsx'):
                 from openpyxl import load_workbook
                 sheet = load_workbook(uploaded, read_only=True, data_only=True).active
-                values = list(sheet.values)
-                if not values:
+                raw_rows = list(sheet.values)
+                if not raw_rows:
                     return Response({'detail': '文件为空'}, status=status.HTTP_400_BAD_REQUEST)
-                header = [str(x).strip() for x in values[0]]
-                rows = [dict(zip(header, row)) for row in values[1:]]
             else:
                 return Response({'detail': '仅支持 CSV/XLSX'}, status=status.HTTP_400_BAD_REQUEST)
+
+            # 兼容 Excel 模板第一行是标题、第二行才是表头的情况
+            def normalize_cell(value):
+                return '' if value is None else str(value).strip()
+
+            for idx, raw in enumerate(raw_rows[:10]):
+                cells = [normalize_cell(v).lower() for v in raw]
+                if ('identifier' in cells or '学号/工号' in cells) and ('name' in cells or '姓名' in cells):
+                    header_index = idx
+                    break
+
+            header = [normalize_cell(v) for v in raw_rows[header_index]]
+            rows = []
+            for raw in raw_rows[header_index + 1:]:
+                cells = [normalize_cell(v) for v in raw]
+                if not any(cells):
+                    continue
+                rows.append(dict(zip(header, cells)))
         except Exception as exc:
             return Response({'detail': f'文件解析失败：{exc}'}, status=status.HTTP_400_BAD_REQUEST)
 
         created, updated, errors = 0, 0, []
         with transaction.atomic():
-            for index, row in enumerate(rows, start=2):
+            for index, row in enumerate(rows, start=header_index + 2):
                 identifier = str(row.get('identifier') or row.get('学号/工号') or '').strip()
                 name = str(row.get('name') or row.get('姓名') or '').strip()
                 person_type = str(row.get('person_type') or row.get('身份类型') or '').strip().upper()

@@ -8,7 +8,7 @@ from django.db import transaction
 
 from users.models import OrganizerGrant, PersonLedger, User
 from users.services import ensure_admin_account
-from resources.models import Venue, Equipment
+from resources.models import Venue, Equipment, BundleTemplate, BundleTemplateItem
 
 
 class Command(BaseCommand):
@@ -98,6 +98,16 @@ class Command(BaseCommand):
             ('音响系统', 'E002', Equipment.TYPE_SOUND_SYSTEM, 8, 8, '设备库房A'),
             ('无线麦克风', 'E003', Equipment.TYPE_MICROPHONE, 20, 20, '设备库房B'),
             ('笔记本电脑', 'E004', Equipment.TYPE_COMPUTER, 15, 15, '设备库房B'),
+            ('投影幕布', 'E005', Equipment.TYPE_OTHER, 6, 6, '设备库房A'),
+            ('激光翻页笔', 'E006', Equipment.TYPE_OTHER, 12, 12, '设备库房B'),
+            ('会议摄像头', 'E007', Equipment.TYPE_OTHER, 5, 5, '设备库房A'),
+            ('全向麦克风', 'E008', Equipment.TYPE_MICROPHONE, 6, 6, '设备库房B'),
+            ('领夹麦克风', 'E009', Equipment.TYPE_MICROPHONE, 12, 12, '设备库房B'),
+            ('视频会议终端', 'E010', Equipment.TYPE_OTHER, 3, 3, '设备库房A'),
+            ('电子白板', 'E011', Equipment.TYPE_OTHER, 4, 4, '设备库房A'),
+            ('调音台', 'E012', Equipment.TYPE_SOUND_SYSTEM, 3, 3, '设备库房A'),
+            ('HDMI 切换器', 'E013', Equipment.TYPE_OTHER, 8, 8, '设备库房B'),
+            ('USB-C 扩展坞', 'E014', Equipment.TYPE_OTHER, 10, 10, '设备库房B'),
         ]
         for name, code, etype, total, avail, loc in equipments:
             Equipment.objects.get_or_create(
@@ -106,6 +116,33 @@ class Command(BaseCommand):
                               available_count=avail, location=loc),
             )
         self.stdout.write(self.style.SUCCESS('示例设备已就绪'))
+
+        # 4.1 多设备捆绑模板（会议 / 讲座场景）
+        equipment_by_code = {e.code: e for e in Equipment.objects.all()}
+        template_specs = [
+            ('会议标准模板', Venue.TYPE_MEETING_ROOM, [
+                ('E001', 1, True), ('E003', 2, True), ('E007', 1, False),
+                ('E006', 1, False),
+            ]),
+            ('讲座标准模板', Venue.TYPE_AUDITORIUM, [
+                ('E001', 1, True), ('E002', 1, True), ('E003', 2, True),
+                ('E009', 1, False),
+            ]),
+        ]
+        for tpl_name, venue_type, rows in template_specs:
+            template, _ = BundleTemplate.objects.get_or_create(
+                name=tpl_name,
+                defaults={'venue_type': venue_type, 'item_type': BundleTemplate.ITEM_TYPE_EQUIPMENT},
+            )
+            if not template.items.exists():
+                for code, quantity, required in rows:
+                    equipment = equipment_by_code.get(code)
+                    if equipment:
+                        BundleTemplateItem.objects.create(
+                            template=template, equipment=equipment,
+                            quantity=quantity, is_required=required,
+                        )
+        self.stdout.write(self.style.SUCCESS('示例捆绑模板已就绪'))
 
         # 5. 演示一个“已授权组织者”账号：organizer / organizer123
         ledger_org, _ = PersonLedger.objects.update_or_create(

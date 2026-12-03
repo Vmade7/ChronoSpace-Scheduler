@@ -170,12 +170,24 @@ CREATE TABLE IF NOT EXISTS bundle_templates (
     name        VARCHAR(100) NOT NULL,
     venue_type  VARCHAR(50)  NOT NULL DEFAULT '',
     item_type   VARCHAR(20)  NOT NULL DEFAULT 'EQUIPMENT',
-    item_id     BIGINT       NOT NULL,
+    created_at  DATETIME(6)  NOT NULL,
+    updated_at  DATETIME(6)  NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ---------------------------------------------------------------------
+-- 6.1 bundle_template_items（模板设备明细：一个模板多台设备）
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS bundle_template_items (
+    id          BIGINT AUTO_INCREMENT PRIMARY KEY,
+    template_id BIGINT       NOT NULL,
+    equipment_id BIGINT      NOT NULL,
     quantity    INT          NOT NULL DEFAULT 1,
     is_required TINYINT(1)   NOT NULL DEFAULT 0,
     created_at  DATETIME(6)  NOT NULL,
     updated_at  DATETIME(6)  NOT NULL,
-    CONSTRAINT fk_bt_equipment FOREIGN KEY (item_id) REFERENCES equipment(id) ON DELETE CASCADE
+    CONSTRAINT fk_bti_template FOREIGN KEY (template_id) REFERENCES bundle_templates(id) ON DELETE CASCADE,
+    CONSTRAINT fk_bti_equipment FOREIGN KEY (equipment_id) REFERENCES equipment(id) ON DELETE CASCADE,
+    CONSTRAINT uniq_template_equipment UNIQUE (template_id, equipment_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ---------------------------------------------------------------------
@@ -298,7 +310,17 @@ INSERT INTO equipment (name, code, type, total_count, available_count, location,
 ('便携投影仪', 'E001', 'PROJECTOR', 10, 10, '设备库房A', 'AVAILABLE', NOW(6), NOW(6)),
 ('音响系统', 'E002', 'SOUND_SYSTEM', 8, 8, '设备库房A', 'AVAILABLE', NOW(6), NOW(6)),
 ('无线麦克风', 'E003', 'MICROPHONE', 20, 20, '设备库房B', 'AVAILABLE', NOW(6), NOW(6)),
-('笔记本电脑', 'E004', 'COMPUTER', 15, 15, '设备库房B', 'AVAILABLE', NOW(6), NOW(6));
+('笔记本电脑', 'E004', 'COMPUTER', 15, 15, '设备库房B', 'AVAILABLE', NOW(6), NOW(6)),
+('投影幕布', 'E005', 'OTHER', 6, 6, '设备库房A', 'AVAILABLE', NOW(6), NOW(6)),
+('激光翻页笔', 'E006', 'OTHER', 12, 12, '设备库房B', 'AVAILABLE', NOW(6), NOW(6)),
+('会议摄像头', 'E007', 'OTHER', 5, 5, '设备库房A', 'AVAILABLE', NOW(6), NOW(6)),
+('全向麦克风', 'E008', 'MICROPHONE', 6, 6, '设备库房B', 'AVAILABLE', NOW(6), NOW(6)),
+('领夹麦克风', 'E009', 'MICROPHONE', 12, 12, '设备库房B', 'AVAILABLE', NOW(6), NOW(6)),
+('视频会议终端', 'E010', 'OTHER', 3, 3, '设备库房A', 'AVAILABLE', NOW(6), NOW(6)),
+('电子白板', 'E011', 'OTHER', 4, 4, '设备库房A', 'AVAILABLE', NOW(6), NOW(6)),
+('调音台', 'E012', 'SOUND_SYSTEM', 3, 3, '设备库房A', 'AVAILABLE', NOW(6), NOW(6)),
+('HDMI 切换器', 'E013', 'OTHER', 8, 8, '设备库房B', 'AVAILABLE', NOW(6), NOW(6)),
+('USB-C 扩展坞', 'E014', 'OTHER', 10, 10, '设备库房B', 'AVAILABLE', NOW(6), NOW(6));
 
 -- 说明：管理员账号通过 `python manage.py createsuperuser` 创建，
 --       或运行 `python manage.py seed` 自动生成 admin/admin123 与示例数据。

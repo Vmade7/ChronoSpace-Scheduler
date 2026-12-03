@@ -2,7 +2,7 @@ name: campus-scheduler
 
 services:
   db:
-    image: mysql:8.0
+    image: ${MYSQL_IMAGE:-mysql:8.0}
     restart: unless-stopped
     command:
       - --character-set-server=utf8mb4
@@ -23,7 +23,7 @@ services:
       - "${MYSQL_PORT:-3306}:3306"
 
   minio:
-    image: minio/minio:latest
+    image: ${MINIO_IMAGE:-minio/minio:latest}
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
@@ -37,6 +37,8 @@ services:
   backend:
     build:
       context: ./backend
+      args:
+        PYTHON_IMAGE: ${PYTHON_IMAGE:-python:3.12-slim}
     restart: unless-stopped
     environment:
       DJANGO_SETTINGS_MODULE: config.settings
@@ -87,6 +89,9 @@ services:
   frontend:
     build:
       context: ./frontend
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:20-alpine}
+        NGINX_IMAGE: ${NGINX_IMAGE:-nginx:1.27-alpine}
     restart: unless-stopped
     depends_on:
       backend:

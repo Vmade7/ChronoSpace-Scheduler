@@ -102,9 +102,6 @@ class BundleTemplate(BaseModel):
     name = models.CharField('模板名称', max_length=100)
     venue_type = models.CharField('适用场地类型', max_length=50, blank=True, default='')
     item_type = models.CharField('捆绑项类型', max_length=20, choices=ITEM_TYPE_CHOICES, default=ITEM_TYPE_EQUIPMENT)
-    item = models.ForeignKey(Equipment, verbose_name='设备', on_delete=models.CASCADE, related_name='bundle_templates')
-    quantity = models.IntegerField('默认数量', default=1)
-    is_required = models.BooleanField('是否必选', default=False)
 
     class Meta:
         db_table = 'bundle_templates'
@@ -113,3 +110,23 @@ class BundleTemplate(BaseModel):
 
     def __str__(self):
         return self.name
+
+
+class BundleTemplateItem(BaseModel):
+    """捆绑模板中的设备明细：一个模板可以包含多台设备。"""
+    template = models.ForeignKey(BundleTemplate, on_delete=models.CASCADE, related_name='items')
+    equipment = models.ForeignKey(Equipment, on_delete=models.CASCADE, related_name='bundle_template_items')
+    quantity = models.IntegerField('默认数量', default=1)
+    is_required = models.BooleanField('是否必选', default=False)
+
+    class Meta:
+        db_table = 'bundle_template_items'
+        verbose_name = '模板设备明细'
+        verbose_name_plural = verbose_name
+        constraints = [
+            models.UniqueConstraint(fields=['template', 'equipment'], name='uniq_template_equipment'),
+        ]
+
+    def __str__(self):
+        return f'{self.template.name} - {self.equipment.name} x{self.quantity}'
+

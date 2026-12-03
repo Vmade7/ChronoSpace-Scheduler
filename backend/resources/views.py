@@ -27,7 +27,7 @@ class EquipmentViewSet(viewsets.ModelViewSet):
 
 class BundleTemplateViewSet(viewsets.ModelViewSet):
     """捆绑模板管理：/api/bundles/templates/"""
-    queryset = BundleTemplate.objects.all().order_by('id')
+    queryset = BundleTemplate.objects.prefetch_related('items__equipment').order_by('id')
     serializer_class = BundleTemplateSerializer
     permission_classes = [IsAdminOrReadOnly]
     filterset_fields = ['venue_type', 'item_type']

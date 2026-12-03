@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
+from openpyxl import Workbook
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
@@ -50,6 +51,7 @@ class RoleAndRegistrationTests(TestCase):
             'password2': 'pass1234', 'phone': '13900000000', 'email': 'S200@czust.edu.cn',
         }, format='json')
         self.assertEqual(response.status_code, 400)  # 不在台账
+        self.assertIn('台账', response.json()['message'])
 
         PersonLedger.objects.create(
             identifier='S200', name='新同学', person_type=PersonLedger.PERSON_STUDENT,
@@ -214,6 +216,25 @@ class AuthAndAdminApiTests(TestCase):
             '/api/users/ledger/import/', {'file': csv_file}, format='multipart')
         self.assertEqual(response.status_code, 200)
         self.assertTrue(PersonLedger.objects.filter(identifier='S411').exists())
+
+    def test_ledger_xlsx_with_title_row(self):
+        wb = Workbook()
+        ws = wb.active
+        ws.append(['人员台账模板'])
+        ws.append(['identifier', 'name', 'person_type', 'department'])
+        ws.append(['24039999', '测试导入', 'STUDENT', '计算机学院'])
+        from io import BytesIO
+        buffer = BytesIO()
+        wb.save(buffer)
+        uploaded = SimpleUploadedFile(
+            '小组账号.xlsx', buffer.getvalue(),
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        response = self.admin_client.post(
+            '/api/users/ledger/import/', {'file': uploaded}, format='multipart')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['data']['created'], 1)
+        self.assertTrue(PersonLedger.objects.filter(identifier='24039999', name='测试导入').exists())
 
     def test_resend_verification_is_generic(self):
         unverified = User.objects.create_user(

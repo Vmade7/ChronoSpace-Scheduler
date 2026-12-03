@@ -34,9 +34,9 @@
     </el-row>
 
     <el-row :gutter="16">
-      <el-col :span="12"><el-card shadow="never" class="mt"><template #header>场地时间利用率（08:00-22:00）</template><div ref="venueChart" class="chart"></div></el-card></el-col>
-      <el-col :span="12"><el-card shadow="never" class="mt"><template #header>设备时间利用率</template><div ref="equipChart" class="chart"></div></el-card></el-col>
-      <el-col :span="12"><el-card shadow="never" class="mt"><template #header>热门时段分布</template><div ref="peakChart" class="chart"></div></el-card></el-col>
+      <el-col :span="8"><el-card shadow="never" class="mt"><template #header>场地时间利用率（08:00-22:00）</template><div ref="venueChart" class="chart"></div></el-card></el-col>
+      <el-col :span="8"><el-card shadow="never" class="mt"><template #header>设备时间利用率</template><div ref="equipChart" class="chart"></div></el-card></el-col>
+      <el-col :span="8"><el-card shadow="never" class="mt"><template #header>热门时段分布</template><div ref="peakChart" class="chart"></div></el-card></el-col>
       <el-col :span="12"><el-card shadow="never" class="mt"><template #header>按部门活动量</template><div ref="deptChart" class="chart"></div></el-card></el-col>
       <el-col :span="12"><el-card shadow="never" class="mt"><template #header>冲突类型分布</template><div ref="conflictChart" class="chart"></div></el-card></el-col>
     </el-row>
