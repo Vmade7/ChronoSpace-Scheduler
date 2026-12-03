@@ -6,8 +6,8 @@
           <i v-for="n in 9" :key="n"></i>
         </div>
         <div v-if="!collapsed" class="brand-text">
-          <strong>校园资源调度</strong>
-          <span>CAMPUS SCHEDULER</span>
+          <strong>时空序</strong>
+          <span>CHRONOSPACE</span>
         </div>
       </div>
 

@@ -304,7 +304,12 @@ INSERT INTO venues (name, code, type, capacity, location, has_projector, has_sou
 ('产教楼AB', 'V005', 'CLASSROOM', 120, '产教楼AB', 1, 1, 1, 1, 'AVAILABLE', '', NOW(6), NOW(6)),
 ('产教楼CDE', 'V006', 'CLASSROOM', 120, '产教楼CDE', 1, 1, 1, 1, 'AVAILABLE', '', NOW(6), NOW(6)),
 ('行政楼', 'V007', 'MEETING_ROOM', 100, '行政楼', 1, 1, 1, 1, 'AVAILABLE', '', NOW(6), NOW(6)),
-('天枢楼', 'V008', 'CLASSROOM', 100, '天枢楼', 1, 1, 1, 1, 'AVAILABLE', '', NOW(6), NOW(6));
+('天枢楼', 'V008', 'CLASSROOM', 100, '天枢楼', 1, 1, 1, 1, 'AVAILABLE', '', NOW(6), NOW(6)),
+('开阳楼', 'V009', 'CLASSROOM', 120, '开阳楼', 1, 1, 1, 1, 'AVAILABLE', '', NOW(6), NOW(6)),
+('天璇楼', 'V010', 'CLASSROOM', 100, '天璇楼', 1, 1, 1, 1, 'AVAILABLE', '', NOW(6), NOW(6)),
+('天玑楼', 'V011', 'CLASSROOM', 100, '天玑楼', 1, 1, 1, 1, 'AVAILABLE', '', NOW(6), NOW(6)),
+('天权楼', 'V012', 'CLASSROOM', 100, '天权楼', 1, 1, 1, 1, 'AVAILABLE', '', NOW(6), NOW(6)),
+('玉衡楼', 'V013', 'CLASSROOM', 100, '玉衡楼', 1, 1, 1, 1, 'AVAILABLE', '', NOW(6), NOW(6));
 
 INSERT INTO equipment (name, code, type, total_count, available_count, location, status, created_at, updated_at) VALUES
 ('便携投影仪', 'E001', 'PROJECTOR', 10, 10, '设备库房A', 'AVAILABLE', NOW(6), NOW(6)),

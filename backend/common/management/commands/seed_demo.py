@@ -3,7 +3,7 @@
 用法：python manage.py seed_demo
 
 依赖：先执行 python manage.py seed 初始化账号/场地/设备。
-幂等：活动名以“演示·”开头，已存在则跳过，可重复执行。
+幂等：以状态历史中的“演示数据初始化”备注判重；旧“演示·”名称会自动清理。
 """
 import os
 import random
@@ -19,7 +19,9 @@ from resources.models import Venue
 from users.models import User
 
 # 固定随机种子，保证多次执行结果一致
-DEMO_NAME_PREFIX = '演示·'
+DEMO_NAME_PREFIX = ''
+LEGACY_DEMO_PREFIX = '演示·'
+DEMO_STATE_REMARK = '演示数据初始化'
 
 
 class Command(BaseCommand):
@@ -30,7 +32,14 @@ class Command(BaseCommand):
         if not User.objects.filter(username='organizer').exists():
             self.stderr.write('请先执行 python manage.py seed 初始化基础数据')
             return
-        if Activity.objects.filter(name__startswith=DEMO_NAME_PREFIX).exists():
+        # 旧的演示数据带“演示·”前缀；先清理为正常名称，再判断是否已生成
+        legacy = list(Activity.objects.filter(name__startswith=LEGACY_DEMO_PREFIX))
+        for activity in legacy:
+            activity.name = activity.name[len(LEGACY_DEMO_PREFIX):]
+            activity.save(update_fields=['name', 'updated_at'])
+        if legacy:
+            self.stdout.write(self.style.SUCCESS(f'已清理 {len(legacy)} 条演示数据名称前缀'))
+        if legacy or ActivityStateHistory.objects.filter(remark=DEMO_STATE_REMARK).exists():
             self.stdout.write(self.style.WARNING('演示数据已存在，跳过（删除后重跑可重新生成）'))
             return
 
@@ -114,7 +123,7 @@ class Command(BaseCommand):
         for name, typ, venue, date, start, end, att in approved_plans:
             make(DEMO_NAME_PREFIX + name, organizer, venue, date, start, end,
                  Activity.STATUS_APPROVED, attendees=att, typ=typ,
-                 description=f'# {name}\n\n这是演示用的已通过活动。', credit=1.0)
+                 description=f'# {name}\n\n活动已通过审批。', credit=1.0)
 
         # ---------- 进行中（今天） ----------
         in_progress = [
@@ -124,7 +133,7 @@ class Command(BaseCommand):
         for name, typ, venue, date, start, end, att in in_progress:
             make(DEMO_NAME_PREFIX + name, organizer, venue, date, start, end,
                  Activity.STATUS_IN_PROGRESS, attendees=att, typ=typ,
-                 description=f'# {name}\n\n演示用的进行中活动。', credit=1.0)
+                 description=f'# {name}\n\n活动正在进行。', credit=1.0)
 
         # ---------- 已结束（过去，历史数据） ----------
         ended_plans = [
@@ -139,19 +148,19 @@ class Command(BaseCommand):
         for name, typ, venue, date, start, end, att in ended_plans:
             make(DEMO_NAME_PREFIX + name, organizer, venue, date, start, end,
                  Activity.STATUS_ENDED, attendees=att, typ=typ,
-                 description=f'# {name}\n\n演示用的已结束活动。', credit=1.0)
+                 description=f'# {name}\n\n活动已结束。', credit=1.0)
 
         # ---------- 待审批（未来，用于审批演示；含刻意制造的冲突） ----------
         # 1. 与已通过“学术讲座：大模型与未来”同场地时间重叠 → VENUE_OVERLAP ERROR
         make(DEMO_NAME_PREFIX + '社团迎新会', organizer, v3,
              today + timedelta(days=2), t(15), t(17),
              Activity.STATUS_PENDING, attendees=180, typ=Activity.TYPE_CLUB,
-             description='与同日“大模型讲座”场地时间重叠，用于演示冲突裁决。')
+             description='与同日“大模型讲座”场地时间重叠。')
         # 2. 人数超容量 → CAPACITY_EXCEEDED ERROR
         make(DEMO_NAME_PREFIX + '大型招聘会', organizer, v1,
              today + timedelta(days=4), t(14), t(16),
              Activity.STATUS_PENDING, attendees=200, typ=Activity.TYPE_MEETING,
-             description='人数超过博学楼101容量，用于演示容量冲突。')
+             description='人数超过图书馆容量。')
         # 3. 两条待审批活动互相重叠 → VENUE_OVERLAP WARNING
         make(DEMO_NAME_PREFIX + '班级团建', organizer, v1,
              today + timedelta(days=6), t(9), t(11),
@@ -165,7 +174,7 @@ class Command(BaseCommand):
         make(DEMO_NAME_PREFIX + '科研组会', organizer, v2,
              today + timedelta(days=7), t(9), t(11),
              Activity.STATUS_PENDING, attendees=30, typ=Activity.TYPE_MEETING,
-             description='组织者与同日“社团分享会”时段冲突，用于演示组织者冲突。')
+             description='组织者与同日“社团分享会”时段冲突。')
 
         # ---------- 草稿 / 已驳回 / 已取消 ----------
         make(DEMO_NAME_PREFIX + '待完善的技术沙龙', organizer, v2,
@@ -189,10 +198,7 @@ class Command(BaseCommand):
         # ---------- 冲突日志 ----------
         # 对“待审批”活动跑类型化冲突检测并写日志，供审批/裁决界面演示
         conflict_logs = 0
-        for act in Activity.objects.filter(
-            name__startswith=DEMO_NAME_PREFIX,
-            status=Activity.STATUS_PENDING,
-        ):
+        for act in Activity.objects.filter(status=Activity.STATUS_PENDING):
             details = detect_conflicts(act)
             logs = log_conflicts(act, details, resolved_by='系统')
             conflict_logs += len(logs)

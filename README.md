@@ -1,6 +1,6 @@
-# ChronoSpace-Scheduler
+# ChronoSpace 时空序
 
-**校园活动智能管理与资源调度平台**（Django + Vue3 + MySQL + MinIO）。
+**ChronoSpace 时空序**：面向校园有限资源的时间—空间协同调度平台（Django + Vue3 + MySQL + MinIO）。
 
 在原 Java 课程设计《校园活动智能管理与资源调度平台》的领域模型和业务规则基础上，重新设计并实现 Web 版本。系统围绕“活动发布—冲突检测—审批—资源使用—统计治理”闭环，重点解决校园场地/设备冲突、审批越权、重复占用和资源超卖问题。
 

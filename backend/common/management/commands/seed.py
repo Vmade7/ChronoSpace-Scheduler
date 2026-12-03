@@ -70,6 +70,11 @@ class Command(BaseCommand):
             ('产教楼CDE', 'V006', Venue.TYPE_CLASSROOM, 120, '产教楼CDE', True, True, True, True),
             ('行政楼', 'V007', Venue.TYPE_MEETING_ROOM, 100, '行政楼', True, True, True, True),
             ('天枢楼', 'V008', Venue.TYPE_CLASSROOM, 100, '天枢楼', True, True, True, True),
+            ('开阳楼', 'V009', Venue.TYPE_CLASSROOM, 120, '开阳楼', True, True, True, True),
+            ('天璇楼', 'V010', Venue.TYPE_CLASSROOM, 100, '天璇楼', True, True, True, True),
+            ('天玑楼', 'V011', Venue.TYPE_CLASSROOM, 100, '天玑楼', True, True, True, True),
+            ('天权楼', 'V012', Venue.TYPE_CLASSROOM, 100, '天权楼', True, True, True, True),
+            ('玉衡楼', 'V013', Venue.TYPE_CLASSROOM, 100, '玉衡楼', True, True, True, True),
         ]
         for name, code, vtype, cap, loc, hp, hs, ha, hm in venues:
             venue, created = Venue.objects.get_or_create(

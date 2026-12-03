@@ -2,7 +2,7 @@
   "name": "campus-scheduler-web",
   "version": "1.0.0",
   "private": true,
-  "description": "校园活动智能管理与资源调度平台（Vue3 前端）",
+  "description": "ChronoSpace 时空序 · 校园时空调度平台（Vue3 前端）",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

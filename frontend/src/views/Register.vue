@@ -3,7 +3,7 @@
     <div class="register-card">
       <div class="register-title">
         <h2>注册账号</h2>
-        <p>校园活动智能管理与资源调度平台</p>
+        <p>ChronoSpace 时空序 · 校园时空调度</p>
       </div>
       <el-alert type="info" :closable="false" show-icon style="margin-bottom: 18px">
         注册前需由管理员导入人员台账；学号/工号与姓名必须匹配，身份（学生/教师）从台账继承。
@@ -91,22 +91,27 @@ async function onSubmit() {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #ffa500 0%, #ff7b00 100%);
-  padding: 40px 0;
+  background:
+    radial-gradient(520px 360px at 8% 0%, rgba(245, 166, 35, .16), transparent 70%),
+    #f4f0e7;
+  padding: 40px 16px;
 }
 .register-card {
   width: 440px;
   background: #fff;
-  border-radius: 12px;
+  border-radius: 24px;
   padding: 36px;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
+  border: 1px solid rgba(255, 255, 255, .8);
+  box-shadow: 0 24px 70px rgba(35, 47, 68, .13);
 }
 .register-title {
   text-align: center;
   margin-bottom: 24px;
 }
 .register-title h2 {
-  font-size: 20px;
+  font-size: 26px;
+  letter-spacing: -.03em;
+  color: #0f1b2d;
 }
 .register-title p {
   font-size: 13px;

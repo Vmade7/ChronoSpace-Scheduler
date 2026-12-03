@@ -91,7 +91,7 @@ router.beforeEach((to, from, next) => {
 })
 
 router.afterEach((to) => {
-  document.title = to.meta.title ? `${to.meta.title} - 校园活动智能管理与资源调度平台` : '校园活动智能管理与资源调度平台'
+  document.title = to.meta.title ? `${to.meta.title} - ChronoSpace 时空序 · 校园时空调度平台` : 'ChronoSpace 时空序 · 校园时空调度平台'
 })
 
 export default router
