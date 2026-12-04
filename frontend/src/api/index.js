@@ -1,3 +1,4 @@
+import { ElMessage } from 'element-plus'
 import request from './request'
 
 // ============================ 用户与认证 ============================
@@ -17,11 +18,24 @@ export const resetUserPassword = (id, newPassword) =>
   request.post(`/users/manage/${id}/reset_password/`, { new_password: newPassword })
 export const grantOrganizer = (id, reason = '') => request.post(`/users/manage/${id}/grant_organizer/`, { reason })
 export const revokeOrganizer = (id, reason = '') => request.post(`/users/manage/${id}/revoke_organizer/`, { reason })
-export const importLedger = (file) => {
+async function uploadMultipart(path, file) {
   const form = new FormData()
   form.append('file', file)
-  return request.post('/users/ledger/import/', form)
+  const headers = {}
+  const token = localStorage.getItem('access')
+  if (token) headers.Authorization = `Bearer ${token}`
+  const response = await fetch(`/api${path}`, { method: 'POST', headers, body: form })
+  let payload = {}
+  try { payload = await response.json() } catch (e) { /* 非 JSON 错误 */ }
+  if (!response.ok) {
+    const message = payload?.data?.detail || payload?.data?.message || payload?.detail || payload?.message || '上传失败'
+    ElMessage.error(typeof message === 'string' ? message : '上传失败')
+    throw new Error(typeof message === 'string' ? message : '上传失败')
+  }
+  return payload?.data ?? payload
 }
+
+export const importLedger = (file) => uploadMultipart('/users/ledger/import/', file)
 export const getLedger = (params) => request.get('/users/ledger/', { params })
 
 // ============================ 场地 / 设备 / 模板 ============================
@@ -100,8 +114,4 @@ export const markRead = (id) => request.post(`/notifications/${id}/mark_read/`)
 export const markAllRead = () => request.post('/notifications/mark_all_read/')
 
 // ============================ 文件上传 ============================
-export const uploadFile = (file) => {
-  const form = new FormData()
-  form.append('file', file)
-  return request.post('/common/upload/', form)
-}
+export const uploadFile = (file) => uploadMultipart('/common/upload/', file)
