@@ -5,6 +5,7 @@ from users.models import OrganizerGrant, PersonLedger, User
 
 class UserSerializer(serializers.ModelSerializer):
     """用户信息（对外展示，不含密码）。"""
+    avatar = serializers.SerializerMethodField()
     role_display = serializers.CharField(source='get_role_display', read_only=True)
     is_organizer = serializers.BooleanField(read_only=True)
     is_teacher = serializers.BooleanField(read_only=True)
@@ -24,6 +25,18 @@ class UserSerializer(serializers.ModelSerializer):
     def get_organizer_grant_status(self, obj):
         grant = getattr(obj, 'organizer_grant', None)
         return grant.status if grant else ''
+
+    def get_avatar(self, obj):
+        """头像既可能是 MinIO 绝对 URL，也可能是本地/对象存储的相对路径。"""
+        if not obj.avatar:
+            return ''
+        value = getattr(obj.avatar, 'name', None) or str(obj.avatar)
+        if str(value).startswith(('http://', 'https://')):
+            return str(value)
+        try:
+            return obj.avatar.url
+        except ValueError:
+            return str(value)
 
 
 class PersonLedgerSerializer(serializers.ModelSerializer):
@@ -96,7 +109,11 @@ class RegisterSerializer(serializers.ModelSerializer):
 
 
 class ProfileSerializer(serializers.ModelSerializer):
-    """个人中心：可修改个人信息与头像；角色/台账不允许自己改。"""
+    """个人中心：可修改个人信息与头像；角色/台账不允许自己改。
+
+    avatar 接收上传接口返回的 URL 字符串，不要求再次上传文件。
+    """
+    avatar = serializers.CharField(required=False, allow_blank=True, allow_null=True)
 
     class Meta:
         model = User

@@ -65,6 +65,14 @@ class RoleAndRegistrationTests(TestCase):
         self.assertEqual(user.role, User.ROLE_STUDENT)
         self.assertEqual(user.ledger.identifier, 'S200')
 
+    def test_profile_accepts_uploaded_avatar_url(self):
+        url = 'https://minio.mniyang.com/campus-media/media/uploads/images/avatar.png'
+        response = self.client.put('/api/users/profile/', {'avatar': url}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['data']['avatar'], url)
+        self.teacher.refresh_from_db()
+        self.assertEqual(self.teacher.avatar.name, url)
+
     def test_teacher_cannot_create_without_organizer_grant(self):
         response = self.client.post('/api/activities/', self._payload(), format='json')
         self.assertEqual(response.status_code, 403)
