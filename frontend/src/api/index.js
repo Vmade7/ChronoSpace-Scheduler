@@ -20,7 +20,7 @@ export const revokeOrganizer = (id, reason = '') => request.post(`/users/manage/
 export const importLedger = (file) => {
   const form = new FormData()
   form.append('file', file)
-  return request.post('/users/ledger/import/', form, { headers: { 'Content-Type': 'multipart/form-data' } })
+  return request.post('/users/ledger/import/', form)
 }
 export const getLedger = (params) => request.get('/users/ledger/', { params })
 
@@ -103,7 +103,5 @@ export const markAllRead = () => request.post('/notifications/mark_all_read/')
 export const uploadFile = (file) => {
   const form = new FormData()
   form.append('file', file)
-  return request.post('/common/upload/', form, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  })
+  return request.post('/common/upload/', form)
 }

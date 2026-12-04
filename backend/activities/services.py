@@ -85,16 +85,21 @@ def transition(activity: Activity, to_status: str, operator: str, remark: str = 
 
     返回 (success, message)。不合法时返回 (False, 原因)。
     """
-    from_status = activity.status
+    # 行锁：避免两个管理员同时审批同一活动时都基于旧状态通过
+    locked = Activity.objects.select_for_update().get(pk=activity.pk)
+    from_status = locked.status
     if not is_valid_transition(from_status, to_status):
         return False, f'非法状态流转：{from_status} -> {to_status}'
 
+    locked.status = to_status
+    locked.state_updated_at = timezone.now()
+    locked.save(update_fields=['status', 'state_updated_at', 'updated_at'])
+    # 同步调用方传入的对象，后续通知/审计/设备释放能拿到新状态
     activity.status = to_status
-    activity.state_updated_at = timezone.now()
-    activity.save(update_fields=['status', 'state_updated_at', 'updated_at'])
+    activity.state_updated_at = locked.state_updated_at
 
     ActivityStateHistory.objects.create(
-        activity=activity,
+        activity=locked,
         from_status=from_status,
         to_status=to_status,
         operator=operator or '系统',

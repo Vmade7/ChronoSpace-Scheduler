@@ -21,7 +21,7 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import * as echarts from 'echarts'
 import * as api from '../api'
 
-const stats = ref({ activity_count: 0, approved_count: 0, ended_count: 0, total_credit_hours: 0, attendance_rate: 100 })
+const stats = ref({ activity_count: 0, approved_count: 0, ended_count: 0, total_credit_hours: 0 })
 const chartRef = ref()
 let chart = null
 
@@ -29,7 +29,7 @@ const cards = computed(() => [
   { label: '我的活动数', value: stats.value.activity_count },
   { label: '已通过', value: stats.value.approved_count },
   { label: '已结束', value: stats.value.ended_count },
-  { label: '出勤率', value: stats.value.attendance_rate + '%' },
+  { label: '累计学时', value: stats.value.total_credit_hours ?? 0 },
 ])
 
 async function load() {
