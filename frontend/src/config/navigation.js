@@ -13,6 +13,7 @@ export const NAV_SECTIONS = [
     icon: 'Odometer',
     items: [
       { path: '/dashboard', title: '首页', icon: 'HomeFilled' },
+      { path: '/my-registrations', title: '我的报名', icon: 'Tickets' },
       { path: '/calendar', title: '我的日历', icon: 'Calendar' },
       { path: '/my-stats', title: '我的统计', icon: 'TrendCharts' },
     ],

@@ -28,6 +28,12 @@ const routes = [
     meta: { public: true, title: '重置密码' },
   },
   {
+    path: '/r/:shareCode',
+    name: 'PublicActivity',
+    component: () => import('../views/PublicActivity.vue'),
+    meta: { public: true, title: '活动报名' },
+  },
+  {
     path: '/',
     component: MainLayout,
     redirect: '/dashboard',
@@ -38,8 +44,10 @@ const routes = [
       { path: 'activities/create', name: 'ActivityCreate', component: () => import('../views/ActivityForm.vue'), meta: { title: '发布活动', activeMenu: '/activities/create', requiresOrganizer: true } },
       { path: 'activities/:id/edit', name: 'ActivityEdit', component: () => import('../views/ActivityForm.vue'), meta: { title: '编辑活动', activeMenu: '/activities', requiresOrganizer: true } },
       { path: 'activities/:id', name: 'ActivityDetail', component: () => import('../views/ActivityDetail.vue'), meta: { title: '活动详情', activeMenu: '/activities' } },
+      { path: 'activities/:id/registrations', name: 'ActivityRegistrations', component: () => import('../views/RegistrationManage.vue'), meta: { title: '报名管理', activeMenu: '/activities', requiresOrganizer: true } },
       { path: 'recommend', name: 'Recommend', component: () => import('../views/Recommend.vue'), meta: { title: '智能推荐', requiresOrganizer: true } },
       { path: 'usage-confirm', name: 'UsageConfirm', component: () => import('../views/UsageConfirm.vue'), meta: { title: '场地使用确认', requiresOrganizer: true } },
+      { path: 'my-registrations', name: 'MyRegistrations', component: () => import('../views/MyRegistrations.vue'), meta: { title: '我的报名' } },
       { path: 'calendar', name: 'Calendar', component: () => import('../views/Calendar.vue'), meta: { title: '我的日历' } },
       { path: 'my-stats', name: 'MyStats', component: () => import('../views/MyStats.vue'), meta: { title: '我的统计' } },
       { path: 'profile', name: 'Profile', component: () => import('../views/Profile.vue'), meta: { title: '个人中心' } },

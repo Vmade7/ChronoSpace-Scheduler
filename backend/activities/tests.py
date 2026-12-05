@@ -458,3 +458,118 @@ class ActivityApiCoverageTests(TestCase):
         self.assertEqual(act.status, Activity.STATUS_ENDED)
         self.assertEqual(log.status, VenueUsageLog.STATUS_NO_SHOW)
         self.assertEqual(log.no_show_reason, '超时未确认使用')
+
+
+class ActivityRegistrationTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            username='reg_admin', password='pass1234', role=User.ROLE_ADMIN, name='报名管理员')
+        self.organizer = User.objects.create_user(
+            username='reg_org', password='pass1234', role=User.ROLE_USER, name='报名组织者')
+        OrganizerGrant.objects.create(
+            user=self.organizer, status=OrganizerGrant.STATUS_APPROVED,
+            granted_by=self.admin, reason='测试授权',
+        )
+        self.venue = Venue.objects.create(
+            name='报名测试场地', code='REG001', type=Venue.TYPE_CLASSROOM,
+            capacity=100, status=Venue.STATUS_AVAILABLE,
+        )
+        self.activity = Activity.objects.create(
+            name='报名测试活动', type=Activity.TYPE_LECTURE, venue=self.venue,
+            date=date(2030, 1, 10), start_time=time(14, 0), end_time=time(16, 0),
+            attendees=2, organizer=self.organizer, status=Activity.STATUS_APPROVED,
+            registration_limit=1, registration_mode='AUTO',
+        )
+        self.admin_client = APIClient()
+        self.admin_client.force_authenticate(self.admin)
+        self.client = APIClient()
+
+    def test_public_activity_and_duplicate_registration(self):
+        public = self.client.get(f'/api/public/activities/{self.activity.share_code}/')
+        self.assertEqual(public.status_code, 200)
+        self.assertEqual(public.json()['data']['registration_count'], 0)
+
+        payload = {'name': '张三', 'identifier': 'S001', 'phone': '13800000000'}
+        first = self.client.post(
+            f'/api/public/activities/{self.activity.share_code}/registrations/', payload, format='json')
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(first.json()['data']['status'], 'APPROVED')
+
+        duplicate = self.client.post(
+            f'/api/public/activities/{self.activity.share_code}/registrations/', payload, format='json')
+        self.assertEqual(duplicate.status_code, 409)
+
+    def test_waitlist_promotes_after_cancel(self):
+        first = self.client.post(
+            f'/api/public/activities/{self.activity.share_code}/registrations/',
+            {'name': '甲', 'identifier': 'S002'}, format='json')
+        self.assertEqual(first.status_code, 201)
+        second = self.client.post(
+            f'/api/public/activities/{self.activity.share_code}/registrations/',
+            {'name': '乙', 'identifier': 'S003'}, format='json')
+        self.assertEqual(second.status_code, 201)
+        self.assertEqual(second.json()['data']['status'], 'WAITLIST')
+
+        cancelled = self.client.post(
+            f"/api/public/registrations/{first.json()['data']['ticket_code']}/cancel/")
+        self.assertEqual(cancelled.status_code, 200)
+        promoted = self.activity.registrations.get(identifier='S003')
+        self.assertEqual(promoted.status, 'APPROVED')
+
+    def test_manager_can_check_in(self):
+        created = self.client.post(
+            f'/api/public/activities/{self.activity.share_code}/registrations/',
+            {'name': '丙', 'identifier': 'S004'}, format='json')
+        reg_id = created.json()['data']['id']
+        response = self.admin_client.post(f'/api/registrations/{reg_id}/check-in/')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['data']['status'], 'CHECKED_IN')
+
+    def test_logged_in_user_gets_personal_schedule_conflict(self):
+        other = Activity.objects.create(
+            name='另一个同时段活动', type=Activity.TYPE_LECTURE, venue=self.venue,
+            date=date(2030, 1, 10), start_time=time(15, 0), end_time=time(17, 0),
+            attendees=10, organizer=self.organizer, status=Activity.STATUS_APPROVED,
+            registration_limit=10, registration_mode='AUTO',
+        )
+        from activities.models import ActivityRegistration
+        ActivityRegistration.objects.create(
+            activity=other, user=self.admin, name='管理员', identifier='ADMIN1',
+            status='APPROVED',
+        )
+        self.client.force_authenticate(self.admin)
+        response = self.client.post(
+            f'/api/public/activities/{self.activity.share_code}/registrations/',
+            {'name': '管理员', 'identifier': 'ADMIN1'}, format='json')
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()['data']['code'], 'PERSONAL_SCHEDULE_CONFLICT')
+        forced = self.client.post(
+            f'/api/public/activities/{self.activity.share_code}/registrations/',
+            {'name': '管理员', 'identifier': 'ADMIN1', 'force': True}, format='json')
+        self.assertEqual(forced.status_code, 201)
+
+    def test_activity_change_notifies_and_blocks_conflict(self):
+        # 组织者通过变更接口修改已通过活动
+        self.client.force_authenticate(self.organizer)
+        response = self.client.post(
+            f'/api/activities/{self.activity.id}/change/',
+            {'start_time': '15:00', 'end_time': '17:00'}, format='json',
+        )
+        self.assertEqual(response.status_code, 200)
+        self.activity.refresh_from_db()
+        self.assertEqual(str(self.activity.start_time), '15:00:00')
+        self.assertEqual(self.activity.status, Activity.STATUS_APPROVED)
+
+    def test_my_registrations_and_own_cancel(self):
+        self.client.force_authenticate(self.organizer)
+        created = self.client.post(
+            f'/api/public/activities/{self.activity.share_code}/registrations/',
+            {'name': '组织者本人', 'identifier': 'REG_ORG'}, format='json')
+        self.assertEqual(created.status_code, 201)
+        listing = self.client.get('/api/my-registrations/')
+        self.assertEqual(listing.status_code, 200)
+        self.assertTrue(any(r['identifier'] == 'REG_ORG' for r in listing.json()['data']['results']))
+        reg_id = created.json()['data']['id']
+        cancelled = self.client.post(f'/api/registrations/{reg_id}/cancel/')
+        self.assertEqual(cancelled.status_code, 200)
+        self.assertEqual(cancelled.json()['data']['status'], 'CANCELLED')

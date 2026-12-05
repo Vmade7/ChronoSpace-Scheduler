@@ -27,6 +27,8 @@ class UnifiedJSONRenderer(JSONRenderer):
                 # 保留 detail 之外的业务字段（例如 409 的 conflicts），
                 # 否则前端只能看到一句错误信息，无法展示冲突证据。
                 extra = {k: v for k, v in data.items() if k not in ('detail', 'code', 'message')}
+                if data.get('code'):
+                    extra['code'] = data['code']
                 payload = {
                     'code': response.status_code,
                     'message': str(data['detail']),

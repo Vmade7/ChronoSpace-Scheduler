@@ -14,8 +14,10 @@
     "dayjs": "^1.11.10",
     "echarts": "^5.5.0",
     "element-plus": "^2.6.3",
+    "html5-qrcode": "^2.3.8",
     "marked": "^12.0.1",
     "pinia": "^2.1.7",
+    "qrcode": "^1.5.3",
     "vue": "^3.4.27",
     "vue-router": "^4.3.2"
   },

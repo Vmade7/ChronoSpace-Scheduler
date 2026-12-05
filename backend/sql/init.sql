@@ -139,12 +139,41 @@ CREATE TABLE IF NOT EXISTS activities (
     approval_remark  LONGTEXT     NOT NULL,
     is_locked        TINYINT(1)   NOT NULL DEFAULT 0,
     locked_reason    LONGTEXT     NOT NULL,
+    share_code       VARCHAR(24)  NULL UNIQUE,
+    registration_enabled TINYINT(1) NOT NULL DEFAULT 1,
+    registration_deadline DATETIME(6) NULL,
+    registration_limit INT NOT NULL DEFAULT 0,
+    registration_mode VARCHAR(10) NOT NULL DEFAULT 'AUTO',
+    waitlist_enabled TINYINT(1) NOT NULL DEFAULT 1,
     created_at       DATETIME(6)  NOT NULL,
     updated_at       DATETIME(6)  NOT NULL,
     CONSTRAINT fk_activities_venue FOREIGN KEY (venue_id) REFERENCES venues(id) ON DELETE SET NULL,
     CONSTRAINT fk_activities_organizer FOREIGN KEY (organizer_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE INDEX idx_activities_venue_date ON activities (venue_id, date);
+
+-- ---------------------------------------------------------------------
+-- 4.1 activity_registrations（活动报名表）
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS activity_registrations (
+    id            BIGINT AUTO_INCREMENT PRIMARY KEY,
+    activity_id   BIGINT       NOT NULL,
+    user_id       BIGINT       NULL,
+    name          VARCHAR(50)  NOT NULL,
+    identifier    VARCHAR(50)  NOT NULL,
+    phone         VARCHAR(20)  NOT NULL DEFAULT '',
+    email         VARCHAR(254) NOT NULL DEFAULT '',
+    remark        VARCHAR(200) NOT NULL DEFAULT '',
+    status        VARCHAR(20)  NOT NULL DEFAULT 'PENDING' COMMENT 'PENDING/APPROVED/REJECTED/WAITLIST/CANCELLED/CHECKED_IN',
+    ticket_code   VARCHAR(32)  NOT NULL UNIQUE,
+    checked_in_at DATETIME(6)  NULL,
+    created_at    DATETIME(6)  NOT NULL,
+    updated_at    DATETIME(6)  NOT NULL,
+    CONSTRAINT fk_reg_activity FOREIGN KEY (activity_id) REFERENCES activities(id) ON DELETE CASCADE,
+    CONSTRAINT fk_reg_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
+    CONSTRAINT unique_activity_registration_identifier UNIQUE (activity_id, identifier)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE INDEX idx_registrations_activity_status ON activity_registrations (activity_id, status);
 
 -- ---------------------------------------------------------------------
 -- 5. activity_equipment（活动-设备关联表）

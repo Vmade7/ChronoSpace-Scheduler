@@ -91,10 +91,43 @@
         <el-input-number v-model="form.credit_hours" :min="0" :step="0.5" :precision="1" />
       </el-form-item>
 
+      <el-divider content-position="left">报名设置</el-divider>
+      <el-form-item label="开启报名">
+        <el-switch v-model="form.registration_enabled" active-text="审批通过后可分享报名" />
+      </el-form-item>
+      <el-form-item label="审核方式">
+        <el-radio-group v-model="form.registration_mode">
+          <el-radio-button value="AUTO">自动通过</el-radio-button>
+          <el-radio-button value="MANUAL">人工审核</el-radio-button>
+        </el-radio-group>
+      </el-form-item>
+      <el-form-item label="报名上限">
+        <el-input-number v-model="form.registration_limit" :min="0" :max="9999" />
+        <span class="form-inline-tip">0 表示使用预计人数 {{ form.attendees }} 人</span>
+      </el-form-item>
+      <el-form-item label="报名截止">
+        <el-date-picker
+          v-model="form.registration_deadline"
+          type="datetime"
+          value-format="YYYY-MM-DDTHH:mm:ss"
+          placeholder="不填则活动开始前截止"
+        />
+        <span class="form-inline-tip">留空则活动开始时自动截止</span>
+      </el-form-item>
+      <el-form-item label="开启候补">
+        <el-switch v-model="form.waitlist_enabled" active-text="名额满后可进入候补" />
+      </el-form-item>
+
       <el-form-item>
-        <el-button type="info" @click="save(false)">保存草稿</el-button>
-        <el-button type="primary" @click="save(true)">提交审核</el-button>
-        <el-button @click="$router.back()">取消</el-button>
+        <template v-if="isChange">
+          <el-button type="primary" :loading="saving" @click="save(false)">保存变更</el-button>
+          <el-button @click="$router.back()">取消</el-button>
+        </template>
+        <template v-else>
+          <el-button type="info" @click="save(false)">保存草稿</el-button>
+          <el-button type="primary" @click="save(true)">提交审核</el-button>
+          <el-button @click="$router.back()">取消</el-button>
+        </template>
       </el-form-item>
     </el-form>
   </div>
@@ -110,6 +143,7 @@ import * as api from '../api'
 const route = useRoute()
 const router = useRouter()
 const isEdit = computed(() => !!route.params.id)
+const isChange = computed(() => route.query.change === '1')
 
 const formRef = ref()
 const venues = ref([])
@@ -117,6 +151,7 @@ const equipmentList = ref([])
 const originalEquipment = ref({})
 const editorMode = ref('edit')
 const conflictChecked = ref(false)
+const saving = ref(false)
 const hasConflict = ref(false)
 const conflicts = ref([])
 const conflictDetails = ref([])
@@ -132,6 +167,8 @@ const form = reactive({
   venue: null, date: '', start_time: '', end_time: '',
   equipment_items: [],
   contact_name: '', contact_phone: '', credit_hours: 0,
+  registration_enabled: true, registration_mode: 'AUTO',
+  registration_limit: 0, registration_deadline: null, waitlist_enabled: true,
 })
 
 const rules = {
@@ -223,13 +260,26 @@ function buildPayload() {
     start_time: form.start_time, end_time: form.end_time,
     contact_name: form.contact_name, contact_phone: form.contact_phone,
     credit_hours: form.credit_hours,
+    registration_enabled: form.registration_enabled,
+    registration_mode: form.registration_mode,
+    registration_limit: form.registration_limit,
+    registration_deadline: form.registration_deadline || null,
+    waitlist_enabled: form.waitlist_enabled,
   }
 }
 
 async function save(submit) {
   await formRef.value.validate()
+  saving.value = true
   const payload = buildPayload()
   let id = route.params.id
+  if (isEdit.value && isChange.value) {
+    await api.changeActivity(id, payload)
+    ElMessage.success('活动变更已保存，已通知报名者')
+    saving.value = false
+    router.push(`/activities/${id}`)
+    return
+  }
   if (isEdit.value) {
     await api.updateActivity(id, payload)
     ElMessage.success('已更新')
@@ -248,6 +298,7 @@ async function save(submit) {
       ElMessage.success('已提交审核')
     }
   }
+  saving.value = false
   router.push('/activities')
 }
 
@@ -273,6 +324,11 @@ onMounted(async () => {
       start_time: activity.start_time, end_time: activity.end_time,
       contact_name: activity.contact_name, contact_phone: activity.contact_phone,
       credit_hours: Number(activity.credit_hours || 0),
+      registration_enabled: activity.registration_enabled !== false,
+      registration_mode: activity.registration_mode || 'AUTO',
+      registration_limit: activity.registration_limit || 0,
+      registration_deadline: activity.registration_deadline || null,
+      waitlist_enabled: activity.waitlist_enabled !== false,
     })
   } else {
     const q = route.query
@@ -305,4 +361,5 @@ onMounted(async () => {
 .equip-editor { width: 100%; }
 .equip-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
 .form-tip { width: 100%; color: #94a3b8; font-size: 12px; margin-top: 4px; }
+.form-inline-tip { margin-left: 10px; color: #94a3b8; font-size: 12px; }
 </style>

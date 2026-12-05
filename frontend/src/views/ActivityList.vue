@@ -47,6 +47,7 @@
           <el-button v-if="['DRAFT','REJECTED'].includes(row.status)" size="small" type="success" @click="doSubmit(row)">提交</el-button>
           <el-button v-if="row.status === 'PENDING'" size="small" type="warning" @click="doWithdraw(row)">撤回</el-button>
           <el-button v-if="isAdmin && row.status === 'PENDING'" size="small" type="primary" @click="openApproval(row)">审批</el-button>
+          <el-button v-if="['APPROVED','IN_PROGRESS'].includes(row.status)" size="small" plain @click="$router.push(`/activities/${row.id}/registrations`)">报名管理</el-button>
           <el-button v-if="['DRAFT','PENDING','APPROVED'].includes(row.status)" size="small" type="danger" @click="doCancel(row)">取消</el-button>
         </template>
       </el-table-column>

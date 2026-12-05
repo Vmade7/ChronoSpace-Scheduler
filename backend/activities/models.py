@@ -1,3 +1,5 @@
+import secrets
+
 from django.db import models
 
 from common.models import BaseModel
@@ -61,14 +63,92 @@ class Activity(BaseModel):
     is_locked = models.BooleanField('是否锁定', default=False)
     locked_reason = models.TextField('锁定原因', blank=True, default='')
 
+    # 报名配置：活动审批通过后，组织者可分享报名二维码
+    share_code = models.CharField('报名分享码', max_length=24, unique=True, null=True, blank=True)
+    registration_enabled = models.BooleanField('是否开启报名', default=True)
+    registration_deadline = models.DateTimeField('报名截止时间', null=True, blank=True)
+    registration_limit = models.PositiveIntegerField('报名人数上限', default=0, help_text='0 表示使用预计人数')
+    registration_mode = models.CharField(
+        '报名审核方式', max_length=10,
+        choices=(('AUTO', '自动通过'), ('MANUAL', '人工审核')), default='AUTO',
+    )
+    waitlist_enabled = models.BooleanField('是否开启候补', default=True)
+
     class Meta:
         db_table = 'activities'
         verbose_name = '活动'
         verbose_name_plural = verbose_name
         ordering = ['-date', 'start_time']
 
+    def save(self, *args, **kwargs):
+        if not self.share_code:
+            while True:
+                code = secrets.token_urlsafe(9).replace('-', '').replace('_', '')[:12]
+                if not Activity.objects.filter(share_code=code).exists():
+                    self.share_code = code
+                    break
+        super().save(*args, **kwargs)
+
+    @property
+    def registration_limit_effective(self):
+        return self.registration_limit or self.attendees or 0
+
     def __str__(self):
         return self.name
+
+
+class ActivityRegistration(BaseModel):
+    """活动报名记录：公开分享页提交，组织者审核/核销。"""
+    STATUS_PENDING = 'PENDING'
+    STATUS_APPROVED = 'APPROVED'
+    STATUS_REJECTED = 'REJECTED'
+    STATUS_WAITLIST = 'WAITLIST'
+    STATUS_CANCELLED = 'CANCELLED'
+    STATUS_CHECKED_IN = 'CHECKED_IN'
+    STATUS_CHOICES = (
+        (STATUS_PENDING, '待审核'),
+        (STATUS_APPROVED, '已通过'),
+        (STATUS_REJECTED, '已拒绝'),
+        (STATUS_WAITLIST, '候补中'),
+        (STATUS_CANCELLED, '已取消'),
+        (STATUS_CHECKED_IN, '已核销'),
+    )
+    OCCUPIED_STATUSES = (STATUS_PENDING, STATUS_APPROVED, STATUS_CHECKED_IN)
+
+    activity = models.ForeignKey(Activity, on_delete=models.CASCADE, related_name='registrations')
+    user = models.ForeignKey(
+        'users.User', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='activity_registrations', verbose_name='报名账号',
+    )
+    name = models.CharField('姓名', max_length=50)
+    identifier = models.CharField('学号/工号', max_length=50)
+    phone = models.CharField('手机号', max_length=20, blank=True, default='')
+    email = models.EmailField('邮箱', blank=True, default='')
+    remark = models.CharField('备注', max_length=200, blank=True, default='')
+    status = models.CharField('报名状态', max_length=20, choices=STATUS_CHOICES, default=STATUS_PENDING)
+    ticket_code = models.CharField('报名凭证', max_length=32, unique=True)
+    checked_in_at = models.DateTimeField('核销时间', null=True, blank=True)
+
+    class Meta:
+        db_table = 'activity_registrations'
+        verbose_name = '活动报名'
+        verbose_name_plural = verbose_name
+        ordering = ['created_at']
+        constraints = [
+            models.UniqueConstraint(fields=['activity', 'identifier'], name='unique_activity_registration_identifier'),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self.ticket_code:
+            while True:
+                code = secrets.token_urlsafe(12).replace('-', '').replace('_', '')[:16]
+                if not ActivityRegistration.objects.filter(ticket_code=code).exists():
+                    self.ticket_code = code
+                    break
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f'{self.activity.name} - {self.name}({self.identifier})'
 
 
 class ActivityEquipment(BaseModel):

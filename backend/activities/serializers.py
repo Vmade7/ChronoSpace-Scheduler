@@ -1,13 +1,19 @@
 from rest_framework import serializers
 
 from activities.models import (
-    Activity, ActivityEquipment, ActivityStateHistory, ConflictResolutionLog,
+    Activity, ActivityEquipment, ActivityRegistration, ActivityStateHistory, ConflictResolutionLog,
+)
+from activities.registration_services import (
+    occupied_count, registration_is_open, registration_limit,
 )
 
 
 class ActivitySerializer(serializers.ModelSerializer):
     venue_name = serializers.CharField(source='venue.name', read_only=True)
     organizer_name = serializers.CharField(source='organizer.name', read_only=True)
+    registration_count = serializers.SerializerMethodField()
+    remaining_slots = serializers.SerializerMethodField()
+    registration_open = serializers.SerializerMethodField()
 
     class Meta:
         model = Activity
@@ -15,8 +21,18 @@ class ActivitySerializer(serializers.ModelSerializer):
         # 状态只能通过 submit/approve/reject/... 动作修改，禁止 PATCH 直改
         read_only_fields = [
             'organizer', 'status', 'state_updated_at', 'approval_remark',
-            'is_locked', 'locked_reason', 'created_at', 'updated_at',
+            'is_locked', 'locked_reason', 'share_code', 'created_at', 'updated_at',
         ]
+
+    def get_registration_count(self, obj):
+        return occupied_count(obj)
+
+    def get_remaining_slots(self, obj):
+        limit = registration_limit(obj)
+        return max(limit - occupied_count(obj), 0) if limit else None
+
+    def get_registration_open(self, obj):
+        return registration_is_open(obj)
 
     def validate(self, attrs):
         instance = self.instance
@@ -49,6 +65,62 @@ class ActivitySerializer(serializers.ModelSerializer):
         if errors:
             raise serializers.ValidationError(errors)
         return attrs
+
+
+class PublicActivitySerializer(ActivitySerializer):
+    """分享页只暴露活动公开信息，不返回联系人电话等内部字段。"""
+
+    class Meta(ActivitySerializer.Meta):
+        fields = [
+            'id', 'name', 'type', 'date', 'start_time', 'end_time', 'attendees',
+            'venue', 'venue_name', 'organizer_name', 'description', 'cover',
+            'credit_hours', 'status', 'share_code', 'registration_enabled',
+            'registration_deadline', 'registration_limit', 'registration_mode',
+            'waitlist_enabled', 'registration_count', 'remaining_slots', 'registration_open',
+        ]
+
+
+class ActivityRegistrationSerializer(serializers.ModelSerializer):
+    activity_name = serializers.CharField(source='activity.name', read_only=True)
+    activity_date = serializers.DateField(source='activity.date', read_only=True)
+    activity_start_time = serializers.TimeField(source='activity.start_time', read_only=True)
+    activity_end_time = serializers.TimeField(source='activity.end_time', read_only=True)
+    venue_name = serializers.CharField(source='activity.venue.name', read_only=True, default='')
+    activity_status = serializers.CharField(source='activity.status', read_only=True)
+    status_display = serializers.CharField(source='get_status_display', read_only=True)
+    user_username = serializers.CharField(source='user.username', read_only=True, default='')
+
+    class Meta:
+        model = ActivityRegistration
+        fields = '__all__'
+        read_only_fields = [
+            'activity', 'user', 'status', 'ticket_code', 'checked_in_at',
+            'created_at', 'updated_at',
+        ]
+
+
+class RegistrationCreateSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=50)
+    identifier = serializers.CharField(max_length=50)
+    phone = serializers.CharField(max_length=20, required=False, allow_blank=True, default='')
+    email = serializers.EmailField(required=False, allow_blank=True, default='')
+    remark = serializers.CharField(max_length=200, required=False, allow_blank=True, default='')
+    force = serializers.BooleanField(required=False, default=False)
+
+    def validate(self, attrs):
+        attrs['name'] = attrs['name'].strip()
+        attrs['identifier'] = attrs['identifier'].strip()
+        if not attrs['name'] or not attrs['identifier']:
+            raise serializers.ValidationError({'detail': '姓名和学号/工号不能为空'})
+        return attrs
+
+
+class RegistrationRejectSerializer(serializers.Serializer):
+    reason = serializers.CharField(required=False, allow_blank=True, default='')
+
+
+class ActivityCheckInSerializer(serializers.Serializer):
+    ticket_code = serializers.CharField(max_length=32)
 
 
 class ActivityEquipmentSerializer(serializers.ModelSerializer):

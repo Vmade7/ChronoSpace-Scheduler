@@ -27,10 +27,16 @@
           <div class="meta">
             <div><el-icon><Location /></el-icon> {{ a.venue_name || '未指定场地' }}</div>
             <div><el-icon><Calendar /></el-icon> {{ a.date }} {{ a.start_time }} - {{ a.end_time }}</div>
-            <div><el-icon><User /></el-icon> {{ a.attendees || '不限' }} 人</div>
+            <div><el-icon><User /></el-icon> 已报名 {{ a.registration_count || 0 }} / {{ a.registration_limit || a.attendees || '不限' }} 人</div>
           </div>
           <div class="card-actions">
             <el-button size="small" @click="$router.push(`/activities/${a.id}`)">详情</el-button>
+            <el-button
+              v-if="a.registration_open && a.share_code"
+              size="small"
+              type="primary"
+              @click="$router.push(`/r/${a.share_code}`)"
+            >报名</el-button>
           </div>
         </el-card>
       </el-col>

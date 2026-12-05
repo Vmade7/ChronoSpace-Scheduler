@@ -61,6 +61,7 @@ export const getActivity = (id) => request.get(`/activities/${id}/`)
 export const unlockActivity = (id) => request.post(`/activities/${id}/unlock/`)
 export const createActivity = (data) => request.post('/activities/', data)
 export const updateActivity = (id, data) => request.put(`/activities/${id}/`, data)
+export const changeActivity = (id, data) => request.post(`/activities/${id}/change/`, data)
 export const deleteActivity = (id) => request.delete(`/activities/${id}/`)
 export const submitActivity = (id) => request.post(`/activities/${id}/submit/`)
 export const approveActivity = (id, remark) => request.post(`/activities/${id}/approve/`, { remark })
@@ -82,6 +83,20 @@ export const updateActivityEquipment = (id, data) => request.patch(`/activities-
 export const deleteActivityEquipment = (id) => request.delete(`/activities-equipment/${id}/`)
 export const confirmEquipment = (id) => request.post(`/activities-equipment/${id}/confirm/`)
 export const returnEquipment = (id) => request.post(`/activities-equipment/${id}/return_equipment/`)
+
+// ============================ 活动报名 ============================
+export const getPublicActivity = (shareCode) => request.get(`/public/activities/${shareCode}/`)
+export const registerPublic = (shareCode, data) => request.post(`/public/activities/${shareCode}/registrations/`, data)
+export const getPublicRegistration = (ticketCode) => request.get(`/public/registrations/${ticketCode}/`)
+export const cancelPublicRegistration = (ticketCode) => request.post(`/public/registrations/${ticketCode}/cancel/`)
+export const getMyRegistrations = (params) => request.get('/my-registrations/', { params })
+export const getActivityRegistrations = (id, params) => request.get(`/activities/${id}/registrations/`, { params })
+export const approveRegistration = (id) => request.post(`/registrations/${id}/approve/`)
+export const rejectRegistration = (id, reason = '') => request.post(`/registrations/${id}/reject/`, { reason })
+export const cancelRegistration = (id) => request.post(`/registrations/${id}/cancel/`)
+export const checkInRegistration = (id) => request.post(`/registrations/${id}/check-in/`)
+export const checkInByCode = (activityId, ticketCode) => request.post(`/activities/${activityId}/check-in/`, { ticket_code: ticketCode })
+export const exportRegistrations = (id) => request.get(`/activities/${id}/registrations/export/`, { responseType: 'blob' })
 
 // ============================ 智能推荐 ============================
 export const recommend = (params) => request.get('/recommend/', { params })

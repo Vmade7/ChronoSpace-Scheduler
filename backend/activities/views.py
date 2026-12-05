@@ -28,6 +28,7 @@ from activities.services import (
     auto_complete_due_activities, can_delete, can_edit,
     release_confirmed_equipment, transition,
 )
+from activities.registration_services import notify_registrants
 from audit.services import log as audit_log
 from common.permissions import IsAdminUser, IsOrganizerOrAdmin
 from integrity.services import ensure_usage_log
@@ -280,6 +281,40 @@ class ActivityViewSet(viewsets.ModelViewSet):
         return Response({'message': msg})
 
     @action(detail=True, methods=['post'])
+    def change(self, request, pk=None):
+        """已通过活动变更时间/场地：重新检测冲突，成功后通知报名者。"""
+        activity = self.get_object()
+        if not _is_manager(request.user, activity):
+            return Response({'detail': '无权变更该活动'}, status=status.HTTP_403_FORBIDDEN)
+        if activity.status not in (Activity.STATUS_APPROVED, Activity.STATUS_IN_PROGRESS):
+            return Response({'detail': '只有已通过/进行中的活动可以走变更流程'}, status=status.HTTP_400_BAD_REQUEST)
+        old = {'date': str(activity.date), 'start': str(activity.start_time), 'end': str(activity.end_time), 'venue': activity.venue_id}
+        serializer = self.get_serializer(activity, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        candidate = Activity.objects.select_related('venue', 'organizer').get(pk=activity.pk)
+        for key, value in serializer.validated_data.items():
+            setattr(candidate, key, value)
+        blockers = blocking_conflicts(detect_conflicts(candidate, for_approval=True))
+        if blockers:
+            return Response({
+                'detail': '变更后的时间或场地存在冲突，请先调整',
+                'code': 'CHANGE_CONFLICT_BLOCKED',
+                'conflicts': blockers,
+            }, status=status.HTTP_409_CONFLICT)
+        serializer.save()
+        new = {'date': str(activity.date), 'start': str(activity.start_time), 'end': str(activity.end_time), 'venue': activity.venue_id}
+        if old != new:
+            notify_registrants(
+                activity, '活动时间/地点变更',
+                f'你报名的活动「{activity.name}」时间或地点有调整，请重新确认安排。',
+            )
+            audit_log(
+                operator=request.user.username, operation='UPDATE', target_type='ACTIVITY',
+                target_id=activity.id, before=old, after=new, request=request,
+            )
+        return Response(ActivitySerializer(activity).data)
+
+    @action(detail=True, methods=['post'])
     def withdraw(self, request, pk=None):
         activity = self.get_object()
         if not can_edit(activity, request.user):
@@ -299,6 +334,10 @@ class ActivityViewSet(viewsets.ModelViewSet):
         if not ok:
             return Response({'detail': msg}, status=status.HTTP_400_BAD_REQUEST)
         release_confirmed_equipment(activity)
+        notify_registrants(
+            activity, '活动已取消',
+            f'你报名的活动「{activity.name}」已被取消，请留意后续安排。',
+        )
         # 管理员代取消他人活动时，通知上传者（组织者自行取消无需提醒）
         if request.user.id != activity.organizer_id:
             notify(activity.organizer, 'SYSTEM', '活动已取消',

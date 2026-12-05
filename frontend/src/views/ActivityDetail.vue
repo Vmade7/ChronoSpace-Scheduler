@@ -21,9 +21,41 @@
             <el-descriptions-item label="参与人数">{{ activity.attendees }}</el-descriptions-item>
             <el-descriptions-item label="组织者">{{ activity.organizer_name }}</el-descriptions-item>
             <el-descriptions-item label="学分时长">{{ activity.credit_hours }}</el-descriptions-item>
+            <el-descriptions-item label="报名情况">
+              {{ activity.registration_count }} / {{ activity.registration_limit || activity.attendees }} 人
+              <el-tag v-if="activity.registration_open" size="small" type="success" style="margin-left: 6px">报名中</el-tag>
+              <el-tag v-else size="small" type="info" style="margin-left: 6px">未开放</el-tag>
+            </el-descriptions-item>
           </el-descriptions>
 
+          <el-alert
+            v-if="canManageRegistrations"
+            type="info"
+            :closable="false"
+            show-icon
+            class="registration-tip"
+          >
+            <template #title>
+              已报名 {{ activity.registration_count }} 人，剩余 {{ activity.remaining_slots ?? '不限' }} 个名额
+            </template>
+            <div class="registration-links">
+              <el-button size="small" type="primary" plain @click="shareVisible = true">分享报名二维码</el-button>
+              <el-button size="small" @click="$router.push(`/activities/${activity.id}/registrations`)">管理报名名单</el-button>
+            </div>
+          </el-alert>
+
           <div class="action-bar">
+            <el-button
+              v-if="canManageRegistrations && ['APPROVED','IN_PROGRESS'].includes(activity.status)"
+              type="primary"
+              plain
+              @click="shareVisible = true"
+            >分享报名</el-button>
+            <el-button
+              v-if="canManageRegistrations"
+              plain
+              @click="$router.push(`/activities/${activity.id}/registrations`)"
+            >报名名单</el-button>
             <template v-if="isApprovalMode && isAdmin && activity.status === 'PENDING'">
               <el-button type="primary" @click="doAction('approve')">通过</el-button>
               <el-button type="danger" plain @click="doAction('reject')">驳回</el-button>
@@ -31,6 +63,7 @@
             <template v-else>
               <el-button v-if="['DRAFT','REJECTED'].includes(activity.status) && isOwner" type="success" @click="doAction('submit')">提交审核</el-button>
               <el-button v-if="activity.status === 'PENDING' && isOwner" type="warning" @click="doAction('withdraw')">撤回</el-button>
+              <el-button v-if="['APPROVED','IN_PROGRESS'].includes(activity.status) && (isOwner || isAdmin)" plain @click="$router.push(`/activities/${activity.id}/edit?change=1`)">变更活动</el-button>
               <el-button v-if="['DRAFT','PENDING','APPROVED'].includes(activity.status) && (isOwner || isAdmin)" type="danger" @click="doAction('cancel')">取消</el-button>
               <template v-if="isAdmin">
                 <el-button v-if="activity.status === 'PENDING'" type="primary" @click="doAction('approve')">通过</el-button>
@@ -77,6 +110,8 @@
         </el-card>
       </el-col>
     </el-row>
+
+    <ActivityShareDialog v-model="shareVisible" :activity="activity" />
   </div>
 </template>
 
@@ -88,10 +123,12 @@ import { marked } from 'marked'
 import { useAuthStore } from '../stores/auth'
 import * as api from '../api'
 import { showConflictError } from '../utils/conflict'
+import ActivityShareDialog from '../components/ActivityShareDialog.vue'
 
 const route = useRoute()
 const auth = useAuthStore()
 const isAdmin = computed(() => auth.isAdmin)
+const shareVisible = ref(false)
 
 const activity = ref(null)
 const stateLog = ref([])
@@ -115,6 +152,7 @@ function statusType(s) {
 function aeStatus(s) { return aeStatusMap[s] || s }
 
 const isOwner = computed(() => activity.value?.organizer === auth.user?.id)
+const canManageRegistrations = computed(() => isAdmin.value || isOwner.value)
 const isApprovalMode = computed(() => route.query.from === 'approval')
 const renderedDesc = computed(() => marked.parse(activity.value?.description || '暂无描述'))
 
@@ -184,6 +222,8 @@ onMounted(load)
 .mb { margin-bottom: 16px; }
 .detail-header { display: flex; justify-content: space-between; align-items: center; }
 .detail-title { font-size: 18px; font-weight: 600; }
+.registration-tip { margin-top: 16px; }
+.registration-links { margin-top: 10px; display: flex; gap: 8px; }
 .detail-cover { width: 100%; max-height: 260px; object-fit: cover; border-radius: 6px; margin-bottom: 12px; }
 .markdown-body { line-height: 1.7; color: #606266; }
 .action-bar { margin-top: 16px; display: flex; gap: 8px; flex-wrap: wrap; }
